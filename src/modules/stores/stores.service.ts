@@ -492,12 +492,7 @@ export class StoresService {
   private async ensureReferencesExist(
     dto: Pick<
       CreateStoreDto,
-      | 'tenantId'
-      | 'categoryId'
-      | 'floorId'
-      | 'logoAssetId'
-      | 'coverAssetId'
-      | 'panoramaAssetId'
+      'tenantId' | 'categoryId' | 'floorId' | 'logoAssetId' | 'coverAssetId' | 'panoramaAssetId'
     >,
     requireActiveTenant = false,
     isSuperAdmin = false,
