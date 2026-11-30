@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { AdPlacement, AnalyticsEventType, Prisma } from '@prisma/client';
+import { AdPlacement, AnalyticsEventType, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import {
   AdAnalyticsBreakdownQueryDto,

@@ -1,4 +1,4 @@
-import { FileAssetKind, Prisma } from '@prisma/client';
+import { FileAssetKind, Prisma } from '../../generated/prisma/client';
 import { PublicPromotionResponseDto } from './dto/public-promotion-response.dto';
 
 export const publicPromotionSelect = {

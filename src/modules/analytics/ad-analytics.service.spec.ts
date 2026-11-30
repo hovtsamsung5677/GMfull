@@ -1,4 +1,4 @@
-import { AnalyticsEventType } from '@prisma/client';
+import { AnalyticsEventType } from '../../generated/prisma/client';
 import { AdAnalyticsService } from './ad-analytics.service';
 import { AdAnalyticsGroupBy } from './dto/ad-analytics-query.dto';
 

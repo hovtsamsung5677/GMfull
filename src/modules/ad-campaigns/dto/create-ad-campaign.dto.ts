@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { AdPlacement, AdTargetType } from '@prisma/client';
+import { AdPlacement, AdTargetType } from '../../../generated/prisma/client';
 import {
   IsBoolean,
   IsDateString,

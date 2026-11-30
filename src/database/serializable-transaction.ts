@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from './prisma.service';
 
 const MAX_SERIALIZABLE_ATTEMPTS = 3;

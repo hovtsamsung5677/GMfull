@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { PublicAdEventResponseDto } from './dto/public-ad-event-response.dto';
 
 export const publicAdEventIdentitySelect = {

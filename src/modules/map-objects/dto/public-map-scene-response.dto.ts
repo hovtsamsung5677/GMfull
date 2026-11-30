@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { MapObjectType, RouteNodeType } from '@prisma/client';
+import { MapObjectType, RouteNodeType } from '../../../generated/prisma/client';
 import { PublicFileAssetResponseDto } from '../../file-assets/dto/public-file-asset-response.dto';
 
 export class PublicFloorTextureDto {

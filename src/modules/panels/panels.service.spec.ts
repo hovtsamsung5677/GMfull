@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import { PanelStatus } from '@prisma/client';
+import { PanelStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { PanelStatusBroadcasterService } from './panel-status-broadcaster.service';
 import { PanelsService } from './panels.service';

@@ -1,7 +1,7 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { PanelHeartbeatDto } from '../panels/dto/panel-heartbeat.dto';
-import { PanelStatus } from '@prisma/client';
+import { PanelStatus } from '../../generated/prisma/client';
 import {
   AnalyticsExportFormat,
   AnalyticsExportNavigationQueryDto,

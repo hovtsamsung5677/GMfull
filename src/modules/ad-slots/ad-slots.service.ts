@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AdPlacement, AdSlot, Prisma } from '@prisma/client';
+import { AdPlacement, AdSlot, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { runSerializableTransaction } from '../../database/serializable-transaction';
 import { normalizeAdSlotCode } from './ad-slot-code';
@@ -319,7 +319,7 @@ export class AdSlotsService {
 
   private toJsonInput(
     value: Record<string, unknown> | null | undefined,
-  ): Prisma.InputJsonValue | Prisma.NullTypes.DbNull | undefined {
+  ): Prisma.InputJsonValue | InstanceType<typeof Prisma.NullTypes.DbNull> | undefined {
     if (value === undefined) {
       return undefined;
     }

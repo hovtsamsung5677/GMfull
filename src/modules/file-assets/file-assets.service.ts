@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { FileAssetKind, Prisma } from '@prisma/client';
+import { FileAssetKind, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateFileAssetDto } from './dto/create-file-asset.dto';
 import { FileAssetQueryDto } from './dto/file-asset-query.dto';

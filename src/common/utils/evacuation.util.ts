@@ -1,4 +1,4 @@
-import { RouteNodeType } from '@prisma/client';
+import { RouteNodeType } from '../../generated/prisma/client';
 
 /**
  * Ключ в `metadata` узла маршрута. Узел типа STAIRS с этим флагом считается

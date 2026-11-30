@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { AdPlacement } from '@prisma/client';
+import { AdPlacement } from '../../../generated/prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,

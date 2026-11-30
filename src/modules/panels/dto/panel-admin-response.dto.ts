@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { PanelStatus, RouteNodeType } from '@prisma/client';
+import { PanelStatus, RouteNodeType } from '../../../generated/prisma/client';
 
 export class PanelAdminFloorResponseDto {
   @ApiProperty()

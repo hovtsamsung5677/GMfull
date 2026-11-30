@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { slugify } from '../../common/utils/slugify.util';
 import { PrismaService } from '../../database/prisma.service';
 import { CategoryQueryDto } from './dto/category-query.dto';

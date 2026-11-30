@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, FileAssetKind } from '@prisma/client';
+import { Prisma, FileAssetKind } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateFloorTextureDto } from './dto/create-floor-texture.dto';
 import { FloorTextureResponseDto } from './dto/floor-texture-response.dto';

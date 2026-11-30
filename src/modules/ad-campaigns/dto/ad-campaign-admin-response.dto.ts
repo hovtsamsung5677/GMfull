@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { AdPlacement, AdTargetType } from '@prisma/client';
+import { AdPlacement, AdTargetType } from '../../../generated/prisma/client';
 
 export class AdCampaignAdminTenantResponseDto {
   @ApiProperty()

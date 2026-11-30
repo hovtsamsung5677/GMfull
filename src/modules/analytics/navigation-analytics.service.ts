@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { AnalyticsEventType, Prisma } from '@prisma/client';
+import { AnalyticsEventType, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import {
   NavigationAnalyticsQueryDto,

@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { AdCampaignAdminResponseDto } from './dto/ad-campaign-admin-response.dto';
 
 export const adCampaignAdminInclude = {

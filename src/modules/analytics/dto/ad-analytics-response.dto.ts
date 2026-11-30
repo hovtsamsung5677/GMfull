@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { AdPlacement } from '@prisma/client';
+import { AdPlacement } from '../../../generated/prisma/client';
 import { AdAnalyticsGroupBy } from './ad-analytics-query.dto';
 
 export class AdAnalyticsMetricsResponseDto {

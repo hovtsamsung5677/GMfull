@@ -32,7 +32,7 @@ import { FileAssetResponseDto } from './dto/file-asset-response.dto';
 import { UpdateFileAssetDto } from './dto/update-file-asset.dto';
 import { FileAssetsService } from './file-assets.service';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { FileAssetKind } from '@prisma/client';
+import { FileAssetKind } from '../../generated/prisma/client';
 import {
   FILE_STORAGE_PROVIDER,
   FileStorageProviderInstance,

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AnalyticsEventType, AnalyticsSource, Prisma } from '@prisma/client';
+import { AnalyticsEventType, AnalyticsSource, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 
 type RouteBuiltPayload = {
