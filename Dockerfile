@@ -1,26 +1,37 @@
 FROM node:22-slim AS deps
 WORKDIR /app
 COPY package*.json ./
+COPY prisma ./prisma
+COPY prisma.config.ts ./prisma.config.ts
 RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci
+    DATABASE_URL=postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder npm ci
 
 FROM node:22-slim AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+ARG DATABASE_URL=postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder
+ENV DATABASE_URL=${DATABASE_URL}
 RUN npx prisma generate
 RUN npm run build
+
+FROM builder AS migrate
+CMD ["npx", "prisma", "migrate", "deploy"]
 
 FROM node:22-slim AS runtime
 WORKDIR /app
 COPY package*.json ./
-COPY prisma ./prisma
 RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --omit=dev
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+    DATABASE_URL=postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder npm ci --omit=dev --ignore-scripts
+COPY --from=builder /app/src/generated ./src/generated
 COPY --from=builder /app/dist ./dist
+RUN rm -rf node_modules/prisma node_modules/@prisma/studio-core node_modules/@prisma/dev \
+    node_modules/@prisma/engines node_modules/@prisma/config node_modules/@electric-sql \
+    node_modules/effect node_modules/deepmerge-ts node_modules/typescript
+RUN mkdir -p /app/uploads && chown -R node:node /app
+USER node
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+CMD ["node", "dist/main.js"]

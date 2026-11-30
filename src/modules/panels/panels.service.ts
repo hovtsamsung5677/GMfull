@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Panel, Prisma, RouteNodeType } from '@prisma/client';
+import { Panel, Prisma, RouteNodeType } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { runSerializableTransaction } from '../../database/serializable-transaction';
 import { PanelAdminListResponseDto, PanelAdminResponseDto } from './dto/panel-admin-response.dto';
@@ -390,7 +390,7 @@ export class PanelsService {
 
   private toJsonInput(
     value: Record<string, unknown> | null | undefined,
-  ): Prisma.InputJsonValue | Prisma.NullTypes.DbNull | undefined {
+  ): Prisma.InputJsonValue | InstanceType<typeof Prisma.NullTypes.DbNull> | undefined {
     if (value === undefined) {
       return undefined;
     }

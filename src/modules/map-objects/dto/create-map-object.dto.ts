@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { MapObjectType } from '@prisma/client';
+import { MapObjectType } from '../../../generated/prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,

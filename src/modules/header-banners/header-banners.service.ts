@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService as DbService } from '../../database/prisma.service';
 import { HeaderBannerQueryDto, HeaderBannerResponseDto } from './dto/header-banner-query.dto';
 import { CreateHeaderBannerDto } from './dto/create-header-banner.dto';

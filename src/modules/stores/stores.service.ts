@@ -4,7 +4,7 @@
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MapObjectType, Prisma, RouteNodeType } from '@prisma/client';
+import { MapObjectType, Prisma, RouteNodeType } from '../../generated/prisma/client';
 import {
   isPrimaryStoreRelation,
   updatePrimaryStoreRelationMetadata,

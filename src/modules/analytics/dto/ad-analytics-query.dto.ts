@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { AnalyticsSource } from '@prisma/client';
+import { AnalyticsSource } from '../../../generated/prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsDateString,

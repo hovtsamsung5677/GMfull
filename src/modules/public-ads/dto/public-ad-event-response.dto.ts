@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { AnalyticsEventType } from '@prisma/client';
+import { AnalyticsEventType } from '../../../generated/prisma/client';
 import { PUBLIC_AD_EVENT_TYPES } from './create-public-ad-event.dto';
 
 export class PublicAdEventResponseDto {

@@ -1,6 +1,6 @@
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
-import { FileAssetKind } from "@prisma/client";
+import { FileAssetKind } from '../src/generated/prisma/client';
 import * as bcrypt from "bcrypt";
 import request from "supertest";
 import { AppModule } from "../src/app.module";

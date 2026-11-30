@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { FileAssetKind, Prisma } from '@prisma/client';
+import { FileAssetKind, Prisma } from '../../generated/prisma/client';
 import { slugify } from '../../common/utils/slugify.util';
 import { PrismaService } from '../../database/prisma.service';
 import { CreatePromotionDto } from './dto/create-promotion.dto';

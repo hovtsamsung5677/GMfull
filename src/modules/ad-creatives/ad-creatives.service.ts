@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { FileAssetKind, Prisma } from '@prisma/client';
+import { FileAssetKind, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { adCreativeAdminInclude, toAdCreativeAdminResponse } from './ad-creative-admin.projection';
 import {
@@ -296,7 +296,7 @@ export class AdCreativesService {
 
   private toJsonInput(
     value: Record<string, unknown> | null | undefined,
-  ): Prisma.InputJsonValue | Prisma.NullTypes.DbNull | undefined {
+  ): Prisma.InputJsonValue | InstanceType<typeof Prisma.NullTypes.DbNull> | undefined {
     if (value === undefined) {
       return undefined;
     }

@@ -4,7 +4,7 @@
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateRouteEdgeDto } from './dto/create-route-edge.dto';
 import { RouteEdgeQueryDto } from './dto/route-edge-query.dto';

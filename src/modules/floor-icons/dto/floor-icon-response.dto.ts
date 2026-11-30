@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { FileAssetKind, FloorIconType } from '@prisma/client';
+import { FileAssetKind, FloorIconType } from '../../../generated/prisma/client';
 
 export class FloorIconResponseDto {
   @ApiProperty()

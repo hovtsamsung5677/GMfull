@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { PublicFileAssetResponseDto } from './dto/public-file-asset-response.dto';
 
 export const publicFileAssetSelect = {

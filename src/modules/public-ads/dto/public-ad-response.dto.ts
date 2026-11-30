@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { AdPlacement, AdTargetType } from '@prisma/client';
+import { AdPlacement, AdTargetType } from '../../../generated/prisma/client';
 import { PublicFileAssetResponseDto } from '../../file-assets/dto/public-file-asset-response.dto';
 
 export class PublicAdSlotResponseDto {

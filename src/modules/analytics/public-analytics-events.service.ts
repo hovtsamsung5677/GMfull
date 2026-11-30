@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AnalyticsEventType, AnalyticsSource, Prisma } from '@prisma/client';
+import { AnalyticsEventType, AnalyticsSource, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreatePublicAnalyticsEventDto } from './dto/create-public-analytics-event.dto';
 import { PublicAnalyticsEventResponseDto } from './dto/public-analytics-event-response.dto';
@@ -202,7 +202,7 @@ export class PublicAnalyticsEventsService {
 
   private toJsonInput(
     value: Record<string, unknown> | null | undefined,
-  ): Prisma.InputJsonValue | Prisma.NullTypes.DbNull | undefined {
+  ): Prisma.InputJsonValue | InstanceType<typeof Prisma.NullTypes.DbNull> | undefined {
     if (value === undefined) {
       return undefined;
     }

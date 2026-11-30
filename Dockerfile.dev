@@ -3,9 +3,13 @@
 FROM node:22-slim
 WORKDIR /app
 COPY package*.json ./
+COPY prisma ./prisma
+COPY prisma.config.ts ./prisma.config.ts
 RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci
+    DATABASE_URL=postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder npm ci
 COPY . .
+RUN chown -R node:node /app
+USER node
 EXPOSE 3000
 CMD ["sh", "-c", "npx prisma generate && npm run start:dev"]

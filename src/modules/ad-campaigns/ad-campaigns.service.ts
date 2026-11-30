@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AdCampaign, AdPlacement, AdTargetType, Prisma } from '@prisma/client';
+import { AdCampaign, AdPlacement, AdTargetType, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { runSerializableTransaction } from '../../database/serializable-transaction';
 import { adCampaignAdminInclude, toAdCampaignAdminResponse } from './ad-campaign-admin.projection';
@@ -506,7 +506,7 @@ export class AdCampaignsService {
 
   private toJsonInput(
     value: Record<string, unknown> | null | undefined,
-  ): Prisma.InputJsonValue | Prisma.NullTypes.DbNull | undefined {
+  ): Prisma.InputJsonValue | InstanceType<typeof Prisma.NullTypes.DbNull> | undefined {
     if (value === undefined) {
       return undefined;
     }

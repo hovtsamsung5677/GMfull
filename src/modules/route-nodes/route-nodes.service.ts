@@ -4,7 +4,7 @@
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { MapObjectType, Prisma, RouteNodeType } from '@prisma/client';
+import { MapObjectType, Prisma, RouteNodeType } from '../../generated/prisma/client';
 import { isEvacuationStairNode } from '../../common/utils/evacuation.util';
 import { preserveStorePrimaryRelationMetadata } from '../../common/utils/store-primary.util';
 import { PrismaService } from '../../database/prisma.service';

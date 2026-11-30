@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { MapObjectType } from '@prisma/client';
+import { MapObjectType } from '../../../generated/prisma/client';
 import { IsEnum, IsOptional, IsString, IsNumber, MaxLength } from 'class-validator';
 
 // Временный DTO для публичного (без авторизации) сохранения точек магазинов.

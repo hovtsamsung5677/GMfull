@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { FileAssetKind } from '@prisma/client';
+import { FileAssetKind } from '../../../generated/prisma/client';
 
 export class FileAssetResponseDto {
   @ApiProperty()

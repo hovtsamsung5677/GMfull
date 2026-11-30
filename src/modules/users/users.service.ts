@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import * as bcrypt from 'bcrypt';
 import { AuthenticatedUser, SUPER_ADMIN_ROLE } from '../../common/types/authenticated-user.type';
 import { PrismaService } from '../../database/prisma.service';

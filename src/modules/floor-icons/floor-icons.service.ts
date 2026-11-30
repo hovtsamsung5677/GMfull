@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { FloorIconQueryDto } from './dto/floor-icon-query.dto';
 import { CreateFloorIconDto } from './dto/create-floor-icon.dto';
 import { UpdateFloorIconDto } from './dto/update-floor-icon.dto';

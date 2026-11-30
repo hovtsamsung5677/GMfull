@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { AdTargetType, AnalyticsEventType } from '@prisma/client';
+import { AdTargetType, AnalyticsEventType } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { normalizeAdSlotCode } from '../ad-slots/ad-slot-code';
 import { buildPublicPromotionWhere } from '../promotions/promotion-public.eligibility';

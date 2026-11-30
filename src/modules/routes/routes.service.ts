@@ -1,5 +1,5 @@
 ﻿import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, RouteNodeType } from '@prisma/client';
+import { Prisma, RouteNodeType } from '../../generated/prisma/client';
 import { isEvacuationStairNode } from '../../common/utils/evacuation.util';
 import { isPrimaryStoreRelation } from '../../common/utils/store-primary.util';
 import { PrismaService } from '../../database/prisma.service';

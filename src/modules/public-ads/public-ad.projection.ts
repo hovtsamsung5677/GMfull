@@ -1,4 +1,4 @@
-import { AdTargetType, FileAssetKind, Prisma } from '@prisma/client';
+import { AdTargetType, FileAssetKind, Prisma } from '../../generated/prisma/client';
 import {
   publicFileAssetSelect,
   toPublicFileAssetResponse,
