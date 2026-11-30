@@ -14,7 +14,7 @@ import { IsString, Matches, MaxLength } from 'class-validator';
  *   @IsOptional()
  *   floorId?: string | null;
  */
-const CUID_OR_UUID = /^c[a-z0-9]{24}$/i;
+const CUID_OR_UUID = /^(?:c[a-z0-9]{24}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 export function IsIdentifier() {
   return function (target: object, propertyKey: string | symbol) {

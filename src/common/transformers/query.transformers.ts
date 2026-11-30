@@ -10,7 +10,14 @@ export function toOptionalBoolean({ value }: TransformFnParams) {
   }
 
   if (typeof value === 'string') {
-    return value.toLowerCase() === 'true';
+    const normalized = value.trim().toLowerCase();
+    if (['true', '1', 'yes', 'on'].includes(normalized)) {
+      return true;
+    }
+    if (['false', '0', 'no', 'off'].includes(normalized)) {
+      return false;
+    }
+    return value;
   }
 
   return Boolean(value);

@@ -1,11 +1,20 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { toOptionalBoolean } from '../../../common/transformers/query.transformers';
 
 export class CreateCategoryDto {
   @ApiProperty({ example: 'Clothing' })
   @IsString()
+  @MinLength(1)
   @MaxLength(120)
   name!: string;
 

@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString } from 'class-validator';
+import { IsOptional, IsString, MinLength } from 'class-validator';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -12,6 +12,7 @@ export class BuildRouteToStoreQueryDto {
   })
   @Transform(trimString)
   @IsString()
+  @MinLength(1)
   fromNodeId!: string;
 
   @ApiPropertyOptional({
