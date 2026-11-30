@@ -80,6 +80,35 @@ export class AnalyticsExportController {
     );
   }
 
+  @Get('navigation/hourly')
+  @ApiOperation({
+    summary: 'Export hourly navigation activity series',
+    description:
+      'Exports the hourly navigation report to CSV or XLSX. Accepts the same filters as the JSON hourly report.',
+  })
+  @ApiQuery({ type: AnalyticsExportNavigationQueryDto })
+  async exportHourly(
+    @Query() query: AnalyticsExportNavigationQueryDto,
+    @Res() res: Response,
+  ): Promise<void> {
+    const report = await this.navigationAnalytics.getHourly(query);
+    const rows = report.items.map(item => ({
+      hour: item.hour,
+      events: item.events,
+    }));
+
+    await this.send(
+      res,
+      rows,
+      [
+        { key: 'hour', header: 'Hour' },
+        { key: 'events', header: 'Events' },
+      ],
+      'navigation-hourly',
+      query.format,
+    );
+  }
+
   @Get('navigation/routes-by-store')
   @ApiOperation({
     summary: 'Export routes built grouped by destination store',

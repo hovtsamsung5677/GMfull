@@ -181,6 +181,33 @@ describe("Analytics export (e2e)", () => {
     expect((res.body as Buffer).length).toBeGreaterThan(0);
   });
 
+  it("exports navigation hourly report as CSV", async () => {
+    const res = await request(ctx.app.getHttpServer())
+      .get("/api/admin/analytics/export/navigation/hourly")
+      .set("Authorization", `Bearer ${ctx.session.accessToken}`)
+      .query({ panelId, format: "csv", from: "2000-01-01T00:00:00.000Z" })
+      .responseType("blob");
+
+    expectCsvFile(res, "navigation-hourly");
+    const header = csvHeaders(res.body as Buffer);
+    expect(header).toContain("Hour");
+    expect(header).toContain("Events");
+    expect((res.body as Buffer).toString("utf8").trim().split("\n")).toHaveLength(25);
+  });
+
+  it("exports navigation hourly report as XLSX", async () => {
+    const res = await request(ctx.app.getHttpServer())
+      .get("/api/admin/analytics/export/navigation/hourly")
+      .set("Authorization", `Bearer ${ctx.session.accessToken}`)
+      .query({ panelId, format: "xlsx", from: "2000-01-01T00:00:00.000Z" })
+      .responseType("blob");
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("application/vnd.openxmlformats");
+    expect(res.headers["content-disposition"]).toContain("navigation-hourly.xlsx");
+    expect((res.body as Buffer).length).toBeGreaterThan(0);
+  });
+
   it("exports routes-by-store as CSV", async () => {
     const res = await request(ctx.app.getHttpServer())
       .get("/api/admin/analytics/export/navigation/routes-by-store")
