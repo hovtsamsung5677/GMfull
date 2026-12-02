@@ -11,7 +11,6 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { FileAssetsModule } from './modules/file-assets/file-assets.module';
 import { FloorsModule } from './modules/floors/floors.module';
-import { FloorIconsModule } from './modules/floor-icons/floor-icons.module';
 import { FloorTexturesModule } from './modules/floor-textures/floor-textures.module';
 import { HeaderBannersModule } from './modules/header-banners/header-banners.module';
 import { HealthModule } from './modules/health/health.module';
@@ -47,7 +46,6 @@ import { UsersModule } from './modules/users/users.module';
     StoresModule,
     FloorsModule,
     FloorTexturesModule,
-    FloorIconsModule,
     MapObjectsModule,
     PromotionsModule,
     PublicAdsModule,

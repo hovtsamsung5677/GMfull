@@ -14,5 +14,5 @@ import { Transform } from 'class-transformer';
  *   field?: string | null;
  */
 export function Nullable() {
-  return Transform(({ value }) => (value === null ? undefined : value));
+  return Transform(({ value }) => (value === null || value === '' ? undefined : value));
 }

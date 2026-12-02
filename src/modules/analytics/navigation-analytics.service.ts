@@ -48,6 +48,7 @@ const DAILY_METRIC_TYPES: Partial<
 const DEFAULT_SERIES_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOURS_IN_DAY = 24;
+const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
 
 interface DailyAggregateRow {
   day: Date;
@@ -97,8 +98,8 @@ function emptyDailyItem(date: string): NavigationAnalyticsDailyItemResponseDto {
   };
 }
 
-function toUtcDateKey(date: Date): string {
-  return date.toISOString().slice(0, 10);
+function toReportDateKey(date: Date): string {
+  return new Date(date.getTime() + MSK_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 @Injectable()
@@ -110,7 +111,7 @@ export class NavigationAnalyticsService {
   ): Promise<NavigationAnalyticsSummaryResponseDto> {
     const period = this.resolvePeriod(query);
     const where = this.buildWhere(query, period);
-    const todayStart = this.currentUtcDayStart();
+    const todayStart = this.currentReportDayStart();
 
     const [
       panelClicks,
@@ -152,26 +153,26 @@ export class NavigationAnalyticsService {
     const period = this.resolveSeriesPeriod(query);
 
     const rows = await this.prisma.$queryRaw<DailyAggregateRow[]>`
-      SELECT date_trunc('day', "createdAt") AS "day",
+      SELECT (("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Moscow'))::date AS "day",
              "type" AS "type",
              COUNT(*)::int AS "count"
       FROM "AnalyticsEvent"
       WHERE ${this.sqlEventTypeFilter()}
         AND "createdAt" >= ${period.from}
         AND "createdAt" < ${period.to}${this.sqlEntityFilters(query)}
-      GROUP BY "day", "type"
+      GROUP BY (("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Moscow'))::date, "type"
       ORDER BY "day" ASC
     `;
 
     const buckets = new Map<string, NavigationAnalyticsDailyItemResponseDto>();
     for (let cursor = new Date(period.from); cursor < period.to;) {
-      const key = toUtcDateKey(cursor);
+      const key = toReportDateKey(cursor);
       buckets.set(key, emptyDailyItem(key));
       cursor = new Date(cursor.getTime() + DAY_MS);
     }
 
     for (const row of rows) {
-      const bucket = buckets.get(toUtcDateKey(row.day));
+      const bucket = buckets.get(toReportDateKey(row.day));
       const metric = DAILY_METRIC_TYPES[row.type];
 
       if (bucket && metric) {
@@ -205,7 +206,7 @@ export class NavigationAnalyticsService {
     const period = this.resolveSeriesPeriod(query);
 
     const rows = await this.prisma.$queryRaw<HourlyAggregateRow[]>`
-      SELECT EXTRACT(HOUR FROM "createdAt")::int AS "hour",
+      SELECT EXTRACT(HOUR FROM ("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Europe/Moscow'))::int AS "hour",
              COUNT(*)::int AS "count"
       FROM "AnalyticsEvent"
       WHERE ${this.sqlEventTypeFilter()}
@@ -614,10 +615,17 @@ export class NavigationAnalyticsService {
     return { from, to };
   }
 
-  private currentUtcDayStart(): Date {
-    const now = new Date();
-    return new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0),
+  private currentReportDayStart(): Date {
+    const mskNow = new Date(Date.now() + MSK_OFFSET_MS);
+    const mskMidnightUtc = Date.UTC(
+      mskNow.getUTCFullYear(),
+      mskNow.getUTCMonth(),
+      mskNow.getUTCDate(),
+      0,
+      0,
+      0,
+      0,
     );
+    return new Date(mskMidnightUtc - MSK_OFFSET_MS);
   }
 }

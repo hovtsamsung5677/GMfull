@@ -69,13 +69,13 @@ export class AnalyticsExportController {
       res,
       rows,
       [
-        { key: 'date', header: 'Date' },
-        { key: 'panelClicks', header: 'Panel Clicks' },
-        { key: 'routesBuilt', header: 'Routes Built' },
-        { key: 'qrScans', header: 'QR Scans' },
-        { key: 'sessions', header: 'Sessions' },
+        { key: 'date', header: 'Дата' },
+        { key: 'panelClicks', header: 'Нажатия на панелях' },
+        { key: 'routesBuilt', header: 'Построено маршрутов' },
+        { key: 'qrScans', header: 'QR-сканы' },
+        { key: 'sessions', header: 'Сессии' },
       ],
-      'navigation-daily',
+      'активность-по-дням',
       query.format,
     );
   }
@@ -101,10 +101,10 @@ export class AnalyticsExportController {
       res,
       rows,
       [
-        { key: 'hour', header: 'Hour' },
-        { key: 'events', header: 'Events' },
+        { key: 'hour', header: 'Час' },
+        { key: 'events', header: 'События' },
       ],
-      'navigation-hourly',
+      'активность-по-времени-суток',
       query.format,
     );
   }
@@ -133,13 +133,13 @@ export class AnalyticsExportController {
       res,
       rows,
       [
-        { key: 'storeId', header: 'Store ID' },
-        { key: 'storeName', header: 'Store Name' },
-        { key: 'storeSlug', header: 'Store Slug' },
-        { key: 'floorNumber', header: 'Floor Number' },
-        { key: 'routesBuilt', header: 'Routes Built' },
+        { key: 'storeId', header: 'ID магазина' },
+        { key: 'storeName', header: 'Магазин' },
+        { key: 'storeSlug', header: 'Слаг магазина' },
+        { key: 'floorNumber', header: 'Этаж' },
+        { key: 'routesBuilt', header: 'Построено маршрутов' },
       ],
-      'navigation-routes-by-store',
+      'маршруты-до-магазинов',
       query.format,
     );
   }
@@ -167,13 +167,13 @@ export class AnalyticsExportController {
       res,
       rows,
       [
-        { key: 'categoryId', header: 'Category ID' },
-        { key: 'categoryName', header: 'Category Name' },
-        { key: 'categorySlug', header: 'Category Slug' },
-        { key: 'categoryIsActive', header: 'Category Active' },
-        { key: 'selections', header: 'Selections' },
+        { key: 'categoryId', header: 'ID категории' },
+        { key: 'categoryName', header: 'Категория' },
+        { key: 'categorySlug', header: 'Слаг категории' },
+        { key: 'categoryIsActive', header: 'Категория активна' },
+        { key: 'selections', header: 'Выборы' },
       ],
-      'navigation-popular-categories',
+      'популярные-категории',
       query.format,
     );
   }
@@ -200,11 +200,11 @@ export class AnalyticsExportController {
       res,
       rows,
       [
-        { key: 'query', header: 'Search Query' },
-        { key: 'count', header: 'Count' },
-        { key: 'noResults', header: 'No Results' },
+        { key: 'query', header: 'Поисковый запрос' },
+        { key: 'count', header: 'Количество' },
+        { key: 'noResults', header: 'Без результатов' },
       ],
-      'navigation-search-queries',
+      'поисковые-запросы',
       query.format,
     );
   }
@@ -232,14 +232,14 @@ export class AnalyticsExportController {
       res,
       rows,
       [
-        { key: 'cardViews', header: 'Card Views' },
-        { key: 'routesFromCardSessions', header: 'Routes From Card Sessions' },
+        { key: 'cardViews', header: 'Просмотры карточек' },
+        { key: 'routesFromCardSessions', header: 'Маршруты из сессий с карточкой' },
         {
           key: 'conversionRate',
-          header: 'Conversion Rate',
+          header: 'Конверсия',
         },
       ],
-      'navigation-conversion-card-to-route',
+      'конверсия-карточка-в-маршрут',
       query.format,
     );
   }
@@ -261,16 +261,16 @@ export class AnalyticsExportController {
       res,
       rows,
       [
-        { key: 'entityId', header: 'Entity ID' },
-        { key: 'entityName', header: 'Entity Name' },
-        { key: 'entityCode', header: 'Entity Code' },
-        { key: 'entityPlacement', header: 'Entity Placement' },
-        { key: 'entityCampaignId', header: 'Entity Campaign ID' },
-        { key: 'impressions', header: 'Impressions' },
-        { key: 'clicks', header: 'Clicks' },
+        { key: 'entityId', header: 'ID сущности' },
+        { key: 'entityName', header: 'Название сущности' },
+        { key: 'entityCode', header: 'Код сущности' },
+        { key: 'entityPlacement', header: 'Размещение' },
+        { key: 'entityCampaignId', header: 'ID кампании' },
+        { key: 'impressions', header: 'Показы' },
+        { key: 'clicks', header: 'Клики' },
         { key: 'ctr', header: 'CTR' },
       ],
-      'ads-breakdown',
+      'реклама-разбивка',
       query.format,
     );
   }
@@ -304,11 +304,25 @@ export class AnalyticsExportController {
 
     const buffer = await this.exportService.exportToBuffer(rows, columns, resolvedFormat);
 
+    const fullName = `${baseName}.${extension}`;
+    const asciiName = toAsciiFallback(fullName) || `report.${extension}`;
+
     res.set({
       'Content-Type': mimeType,
-      'Content-Disposition': `attachment; filename="${baseName}.${extension}"`,
+      'Content-Disposition': `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fullName)}`,
       'Content-Length': String(buffer.length),
     });
     res.send(buffer);
   }
+}
+
+const TRANSLIT: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i',
+  й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't',
+  у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '',
+  э: 'e', ю: 'yu', я: 'ya',
+};
+
+function toAsciiFallback(name: string): string {
+  return name.replace(/[А-Яа-яЁё]/g, (char) => TRANSLIT[char.toLowerCase()] ?? '');
 }

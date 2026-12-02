@@ -140,7 +140,7 @@ describe("Analytics export (e2e)", () => {
      expect(ct).toContain("text/csv");
      const disposition = res.headers["content-disposition"] as string;
      expect(disposition).toContain("attachment");
-     expect(disposition).toContain(`${stem}.csv`);
+     expect(decodeURIComponent(disposition)).toContain(`${stem}.csv`);
      expect(Buffer.isBuffer(res.body)).toBe(true);
      expect(res.body.length).toBeGreaterThan(0);
    }
@@ -158,11 +158,11 @@ describe("Analytics export (e2e)", () => {
        .query({ panelId, format: "csv", from: "2000-01-01T00:00:00.000Z" })
       .responseType("blob");
 
-    expectCsvFile(res, "navigation-daily");
+    expectCsvFile(res, "активность-по-дням");
     const header = csvHeaders(res.body as Buffer);
-    expect(header).toContain("Date");
-    expect(header).toContain("Panel Clicks");
-    expect(header).toContain("Routes Built");
+    expect(header).toContain("Дата");
+    expect(header).toContain("Нажатия на панелях");
+    expect(header).toContain("Построено маршрутов");
   });
 
   it("exports navigation daily report as XLSX", async () => {
@@ -176,7 +176,7 @@ describe("Analytics export (e2e)", () => {
     const ct = res.headers["content-type"] as string;
     expect(ct).toContain("application/vnd.openxmlformats");
     const disposition = res.headers["content-disposition"] as string;
-    expect(disposition).toContain("navigation-daily.xlsx");
+    expect(decodeURIComponent(disposition)).toContain("активность-по-дням.xlsx");
     expect(Buffer.isBuffer(res.body)).toBe(true);
     expect((res.body as Buffer).length).toBeGreaterThan(0);
   });
@@ -188,10 +188,10 @@ describe("Analytics export (e2e)", () => {
       .query({ panelId, format: "csv", from: "2000-01-01T00:00:00.000Z" })
       .responseType("blob");
 
-    expectCsvFile(res, "navigation-hourly");
+    expectCsvFile(res, "активность-по-времени-суток");
     const header = csvHeaders(res.body as Buffer);
-    expect(header).toContain("Hour");
-    expect(header).toContain("Events");
+    expect(header).toContain("Час");
+    expect(header).toContain("События");
     expect((res.body as Buffer).toString("utf8").trim().split("\n")).toHaveLength(25);
   });
 
@@ -204,7 +204,9 @@ describe("Analytics export (e2e)", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("application/vnd.openxmlformats");
-    expect(res.headers["content-disposition"]).toContain("navigation-hourly.xlsx");
+    expect(decodeURIComponent(res.headers["content-disposition"] as string)).toContain(
+      "активность-по-времени-суток.xlsx",
+    );
     expect((res.body as Buffer).length).toBeGreaterThan(0);
   });
 
@@ -215,8 +217,8 @@ describe("Analytics export (e2e)", () => {
        .query({ panelId, format: "csv", from: "2000-01-01T00:00:00.000Z" })
       .responseType("blob");
 
-    expectCsvFile(res, "navigation-routes-by-store");
-    expect(csvHeaders(res.body as Buffer)).toContain("Routes Built");
+    expectCsvFile(res, "маршруты-до-магазинов");
+    expect(csvHeaders(res.body as Buffer)).toContain("Построено маршрутов");
   });
 
   it("exports popular categories as CSV", async () => {
@@ -226,8 +228,8 @@ describe("Analytics export (e2e)", () => {
        .query({ panelId, format: "csv", from: "2000-01-01T00:00:00.000Z" })
       .responseType("blob");
 
-    expectCsvFile(res, "navigation-popular-categories");
-    expect(csvHeaders(res.body as Buffer)).toContain("Selections");
+    expectCsvFile(res, "популярные-категории");
+    expect(csvHeaders(res.body as Buffer)).toContain("Выборы");
   });
 
   it("exports search queries as CSV", async () => {
@@ -237,8 +239,8 @@ describe("Analytics export (e2e)", () => {
        .query({ panelId, format: "csv", from: "2000-01-01T00:00:00.000Z" })
       .responseType("blob");
 
-    expectCsvFile(res, "navigation-search-queries");
-    expect(csvHeaders(res.body as Buffer)).toContain("Search Query");
+    expectCsvFile(res, "поисковые-запросы");
+    expect(csvHeaders(res.body as Buffer)).toContain("Поисковый запрос");
   });
 
   it("exports card-to-route conversion as CSV (single row)", async () => {
@@ -248,8 +250,8 @@ describe("Analytics export (e2e)", () => {
        .query({ panelId, format: "csv", from: "2000-01-01T00:00:00.000Z" })
       .responseType("blob");
 
-    expectCsvFile(res, "navigation-conversion-card-to-route");
-    expect(csvHeaders(res.body as Buffer)).toContain("Card Views");
+    expectCsvFile(res, "конверсия-карточка-в-маршрут");
+    expect(csvHeaders(res.body as Buffer)).toContain("Просмотры карточек");
   });
 
   it("exports ads breakdown as CSV", async () => {
@@ -264,7 +266,7 @@ describe("Analytics export (e2e)", () => {
       })
       .responseType("blob");
 
-    expectCsvFile(res, "ads-breakdown");
+    expectCsvFile(res, "реклама-разбивка");
     expect(csvHeaders(res.body as Buffer)).toContain("CTR");
   });
 
@@ -275,6 +277,6 @@ describe("Analytics export (e2e)", () => {
       .query({ panelId, from: "2000-01-01T00:00:00.000Z" });
 
     const disposition = res.headers["content-disposition"] as string;
-    expect(disposition).toContain("navigation-daily.csv");
+    expect(decodeURIComponent(disposition)).toContain("активность-по-дням.csv");
   });
 });

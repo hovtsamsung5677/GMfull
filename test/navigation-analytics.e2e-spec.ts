@@ -5,7 +5,7 @@ const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const ctx: E2ECtx = {} as E2ECtx;
 
 const panelCode = `e2e-panel-${runId}`;
-const todayIso = new Date().toISOString().slice(0, 10);
+const todayIso = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 describe("Navigation analytics (e2e)", () => {
   let tenantId: string;

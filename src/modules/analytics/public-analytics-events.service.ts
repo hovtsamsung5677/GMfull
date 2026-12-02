@@ -14,6 +14,8 @@ import {
   toPublicAnalyticsEventResponse,
 } from './public-analytics-event.projection';
 
+import { AnalyticsBroadcasterService } from './analytics-broadcaster.service';
+
 export interface PublicAnalyticsEventTrackingResult {
   event: PublicAnalyticsEventResponseDto;
   created: boolean;
@@ -21,7 +23,10 @@ export interface PublicAnalyticsEventTrackingResult {
 
 @Injectable()
 export class PublicAnalyticsEventsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly broadcaster: AnalyticsBroadcasterService,
+  ) {}
 
   async track(dto: CreatePublicAnalyticsEventDto): Promise<PublicAnalyticsEventTrackingResult> {
     const existing = await this.findByClientEventId(dto.clientEventId);
@@ -98,6 +103,8 @@ export class PublicAnalyticsEventsService {
         },
         select: publicAnalyticsEventIdentitySelect,
       });
+
+      this.broadcaster.emitStatsUpdate();
 
       return {
         event: toPublicAnalyticsEventResponse(event),

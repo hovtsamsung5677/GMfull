@@ -8,6 +8,8 @@ import { NavigationAnalyticsAdminController } from './navigation-analytics-admin
 import { NavigationAnalyticsService } from './navigation-analytics.service';
 import { PublicAnalyticsEventsController } from './public-analytics-events.controller';
 import { PublicAnalyticsEventsService } from './public-analytics-events.service';
+import { AnalyticsBroadcasterService } from './analytics-broadcaster.service';
+import { AnalyticsGateway } from './analytics.gateway';
 
 @Module({
   imports: [DatabaseModule],
@@ -22,12 +24,15 @@ import { PublicAnalyticsEventsService } from './public-analytics-events.service'
     AdAnalyticsService,
     NavigationAnalyticsService,
     PublicAnalyticsEventsService,
+    AnalyticsBroadcasterService,
+    AnalyticsGateway,
   ],
   exports: [
     AnalyticsService,
     AdAnalyticsService,
     NavigationAnalyticsService,
     PublicAnalyticsEventsService,
+    AnalyticsBroadcasterService,
   ],
 })
 export class AnalyticsModule {}
