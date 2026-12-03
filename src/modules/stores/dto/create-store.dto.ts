@@ -6,6 +6,7 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
+  IsNumber,
   IsObject,
   IsOptional,
   IsString,
@@ -106,6 +107,18 @@ export class CreateStoreDto {
   @IsIdentifier()
   @IsOptional()
   panoramaAssetId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Optional store marker X on the 900x600 plan.' })
+  @Nullable()
+  @IsOptional()
+  @IsNumber()
+  mapX?: number | null;
+
+  @ApiPropertyOptional({ description: 'Optional store marker Y on the 900x600 plan.' })
+  @Nullable()
+  @IsOptional()
+  @IsNumber()
+  mapY?: number | null;
 
   @ApiPropertyOptional({
     type: [String],

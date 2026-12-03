@@ -106,6 +106,8 @@ model Store {
   logoAssetId          String?
   coverAssetId         String?
   panoramaAssetId      String?
+  mapX                 Float?
+  mapY                 Float?
   isActive             Boolean          @default(true)
   isVisible            Boolean          @default(true)
   createdAt            DateTime         @default(now())

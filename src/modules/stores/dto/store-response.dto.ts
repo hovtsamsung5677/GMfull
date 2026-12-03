@@ -96,6 +96,12 @@ export class StoreResponseDto {
   @ApiPropertyOptional({ nullable: true })
   panoramaAssetId!: string | null;
 
+  @ApiPropertyOptional({ nullable: true })
+  mapX!: number | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  mapY!: number | null;
+
   @ApiPropertyOptional({ type: StoreFileAssetResponseDto, nullable: true })
   logoAsset!: StoreFileAssetResponseDto | null;
 
