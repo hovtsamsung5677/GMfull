@@ -613,7 +613,7 @@ export class RoutesService {
   }
 
   private buildVerticalEdges(nodes: RouteNodeWithFloor[]): RouteEdgeWithRelations[] {
-    const NORMAL_VERTICAL_TYPES = new Set(['ELEVATOR', 'ESCALATOR']);
+    const NORMAL_VERTICAL_TYPES = new Set(['ELEVATOR', 'ESCALATOR', 'STAIRS']);
     const VERTICAL_BASE_COST = 500;
     const vertical: RouteEdgeWithRelations[] = [];
     const seenPairs = new Set<string>();
