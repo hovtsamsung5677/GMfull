@@ -381,7 +381,11 @@ export class RoutesService {
       );
     }
 
-    const targetNode = await this.findStoreRouteNode(store.id, store.floorId ?? undefined);
+    const targetNode = await this.findStoreRouteNode(
+      store.id,
+      store.floorId ?? undefined,
+      query.fromNodeId,
+    );
 
     console.log('[routes] buildToStore targetNode', {
       storeId: store.id,
@@ -562,7 +566,7 @@ export class RoutesService {
     return where;
   }
 
-  private async findStoreRouteNode(storeId: string, floorId?: string) {
+  private async findStoreRouteNode(storeId: string, floorId?: string, fromNodeId?: string) {
     const exact = await this.prisma.routeNode.findMany({
       where: {
         isActive: true,
@@ -578,6 +582,28 @@ export class RoutesService {
       include: routeNodeInclude,
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
+
+    // Если известен стартовый узел маршрута — выбираем якорь магазина,
+    // ближайший к нему по плану (а не по primary/sortOrder). Так маршрут
+    // от разных входов ведёт к ближайшему входу магазина.
+    if (fromNodeId && exact.length > 0) {
+      const fromNode = await this.prisma.routeNode.findUnique({
+        where: { id: fromNodeId },
+        select: { x: true, y: true },
+      });
+      if (fromNode) {
+        let best = exact[0];
+        let bestDist = Number.POSITIVE_INFINITY;
+        for (const node of exact) {
+          const d = Math.hypot(node.x - fromNode.x, node.y - fromNode.y);
+          if (d < bestDist) {
+            bestDist = d;
+            best = node;
+          }
+        }
+        return best;
+      }
+    }
 
     const exactPrimary =
       exact.find(node => isPrimaryStoreRelation(node.metadata, 'routeNode', storeId)) ?? exact[0];
