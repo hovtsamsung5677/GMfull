@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import {
   MapObjectType,
   Prisma,
@@ -1094,6 +1096,12 @@ const toiletNode = await upsertRouteNodeByCode({
       data: { modelAssetId: asset.id },
     });
   }
+
+  const infrastructureSql = await readFile(
+    resolve('prisma/migrations/20261207000100_import_infrastructure_icons/migration.sql'),
+    'utf8',
+  );
+  await prisma.$executeRawUnsafe(infrastructureSql);
 
   console.log('Seed data created.');
 }

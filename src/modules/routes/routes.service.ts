@@ -395,13 +395,7 @@ export class RoutesService {
     });
 
     if (!targetNode) {
-      const storeMapObjects = await this.prisma.mapObject.findMany({
-        where: { storeId: store.id, isActive: true },
-        select: { id: true, floorId: true },
-      });
-      throw new NotFoundException(
-        `Store route node not found for store ${store.id} on floor ${store.floorId ?? 'any'}. Store mapObjects: ${JSON.stringify(storeMapObjects)}`,
-      );
+      throw new NotFoundException('Нет маршрута');
     }
 
     const route = await this.build({
@@ -612,22 +606,7 @@ export class RoutesService {
       return exactPrimary;
     }
 
-    const fallbackFloorId = floorId ?? (await this.getStoreFloorId(storeId));
-    if (!fallbackFloorId) {
-      return null;
-    }
-
-    const floorFallback = await this.prisma.routeNode.findFirst({
-      where: {
-        isActive: true,
-        type: RouteNodeType.STORE_ANCHOR,
-        floorId: fallbackFloorId,
-      },
-      include: routeNodeInclude,
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-    });
-
-    return floorFallback ?? null;
+    return null;
   }
 
   private async getStoreFloorId(storeId: string): Promise<string | undefined> {
@@ -1084,7 +1063,7 @@ export class RoutesService {
       overloadThreshold: 30,
       overloadPenalty: 50,
       penaltyMultiplier: 1.5,
-      enabled: true,
+      enabled: false,
     };
 
     if (!value?.value || typeof value.value !== 'object') {

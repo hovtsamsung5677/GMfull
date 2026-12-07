@@ -758,4 +758,8 @@ enum AnalyticsEventType {
 enum FloorIconType {
   IMAGE
   TEXT
+  ELEVATOR
+  STAIRS
+  ESCALATOR
+  TOILET
 }
