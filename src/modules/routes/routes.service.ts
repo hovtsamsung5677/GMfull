@@ -395,7 +395,7 @@ export class RoutesService {
     });
 
     if (!targetNode) {
-      throw new NotFoundException('Нет маршрута');
+      throw new NotFoundException('У данного магазина нет маршрута');
     }
 
     const route = await this.build({
