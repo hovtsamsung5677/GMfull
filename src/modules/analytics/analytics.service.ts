@@ -43,90 +43,41 @@ export class AnalyticsService {
     });
   }
 
-  async recordEdgeUsage(edgeId: string): Promise<void> {
+  // Each server-built route has a timestamp and the actual traversed edges.
+  // Deduplicate within a trip (e.g. several stops of the same elevator).
+  async countRecentUsage(keysByEdge: Map<string, string>): Promise<Map<string, number>> {
     const now = new Date();
-    const windowStart = new Date(now.getTime() - ROUTE_USAGE_WINDOW_MS);
-
-    await this.prisma.routeEdgeUsage.upsert({
-      where: { edgeId },
-      update: {
-        count: { increment: 1 },
-        lastUsedAt: now,
-        windowStart,
+    const events = await this.prisma.analyticsEvent.findMany({
+      where: {
+        type: AnalyticsEventType.ROUTE_BUILT,
+        createdAt: { gt: new Date(now.getTime() - ROUTE_USAGE_WINDOW_MS), lte: now },
+        clientEventId: null,
       },
-      create: {
-        edgeId,
-        count: 1,
-        windowStart,
-        lastUsedAt: now,
-      },
+      select: { payload: true },
     });
-  }
-
-  async recordPathUsage(edgeIds: string[]): Promise<void> {
-    if (edgeIds.length === 0) {
-      return;
+    const counts = new Map<string, number>();
+    for (const { payload } of events) {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) continue;
+      if (payload.mode !== 'normal' || !Array.isArray(payload.edgeIds)) continue;
+      const used = new Set<string>();
+      for (const id of payload.edgeIds) {
+        const key = typeof id === 'string' && keysByEdge.get(id);
+        if (key) used.add(key);
+      }
+      for (const key of used) counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-
-    // Only count persisted edges (skip virtual vertical edges).
-    const realEdgeIds = edgeIds.filter(id => !id.startsWith('vertical:'));
-
-    if (realEdgeIds.length === 0) {
-      return;
-    }
-
-    const now = new Date();
-    const windowStart = new Date(now.getTime() - ROUTE_USAGE_WINDOW_MS);
-
-    await this.prisma.$transaction(
-      realEdgeIds.map(edgeId =>
-        this.prisma.routeEdgeUsage.upsert({
-          where: { edgeId },
-          update: {
-            count: { increment: 1 },
-            lastUsedAt: now,
-            windowStart,
-          },
-          create: {
-            edgeId,
-            count: 1,
-            windowStart,
-            lastUsedAt: now,
-          },
-        }),
-      ),
-    );
+    return counts;
   }
 
   async getEdgeUsage(floorId?: string): Promise<RollupRow[]> {
-    const cutoff = new Date(Date.now() - ROUTE_USAGE_WINDOW_MS);
-
-    const rows = await this.prisma.routeEdgeUsage.findMany({
-      where: {
-        lastUsedAt: { gte: cutoff },
-        edge: {
-          isActive: true,
-          ...(floorId ? { floorId } : {}),
-        },
-      },
-      select: {
-        edgeId: true,
-        count: true,
-      },
-      orderBy: {
-        count: 'desc',
-      },
+    const edges = await this.prisma.routeEdge.findMany({
+      where: { isActive: true, ...(floorId ? { floorId } : {}) },
+      select: { id: true },
     });
-
-    return rows.map(row => ({
-      edgeId: row.edgeId,
-      count: row.count,
-    }));
-  }
-
-  async getEdgeUsageMap(floorId?: string): Promise<Map<string, number>> {
-    const rows = await this.getEdgeUsage(floorId);
-    return new Map(rows.map(row => [row.edgeId, row.count]));
+    const counts = await this.countRecentUsage(new Map(edges.map(({ id }) => [id, id])));
+    return Array.from(counts, ([edgeId, count]) => ({ edgeId, count })).sort(
+      (a, b) => b.count - a.count,
+    );
   }
 }
 

@@ -247,21 +247,15 @@ export class RoutesService {
       throw new NotFoundException('Route not found for selected floor');
     }
 
-    // Adaptive routing: compute per-edge load and effective weights.
-    const usageMap = await this.analyticsService.getEdgeUsageMap(query.floorId);
-    const routingConfig = await this.loadRoutingConfig();
-    const { effectiveEdges, routingReport } = this.applyAdaptiveWeights(
-      allEdges,
-      usageMap,
-      routingConfig,
-    );
-
-    const path = this.findShortestPath({
+    const baseline = this.findShortestPath({
       nodes,
-      edges: effectiveEdges,
+      edges: allEdges,
       fromNodeId: fromNode.id,
       toNodeId: effectiveToNode.id,
     });
+    const { path, routingReport } = baseline && mode === 'normal'
+      ? await this.chooseTransfer(baseline, nodes, activeEdges, verticalEdges)
+      : { path: baseline, routingReport: {} };
 
     console.log('[routes] build shortestPath result', {
       fromNodeId: fromNode.id,
@@ -322,9 +316,6 @@ export class RoutesService {
         mode,
       },
     });
-
-    // Increment per-edge usage counters for the selected path.
-    await this.analyticsService.recordPathUsage(path.edgeIds);
 
     return {
       fromNode: this.toRouteNodeResponse(fromNode),
@@ -635,9 +626,10 @@ export class RoutesService {
     const byCode = new Map<string, RouteNodeWithFloor[]>();
     for (const node of nodes) {
       if (!node.code) continue;
-      const list = byCode.get(node.code) ?? [];
+      const key = node.type + ':' + node.code;
+      const list = byCode.get(key) ?? [];
       list.push(node);
-      byCode.set(node.code, list);
+      byCode.set(key, list);
     }
     for (const group of byCode.values()) {
       const isVerticalCode = group.every(n => NORMAL_VERTICAL_TYPES.has(n.type));
@@ -1059,74 +1051,72 @@ export class RoutesService {
       select: { value: true },
     });
 
-    const defaults: RoutingConfig = {
-      overloadThreshold: 30,
-      overloadPenalty: 50,
-      penaltyMultiplier: 1.5,
-      enabled: false,
-    };
-
-    if (!value?.value || typeof value.value !== 'object') {
-      return defaults;
+    const raw = value?.value;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { enabled: false, overloadThreshold: 30 };
     }
-
-    const raw = value.value as Record<string, unknown>;
+    const threshold = raw.overloadThreshold;
     return {
-      overloadThreshold:
-        typeof raw.overloadThreshold === 'number'
-          ? raw.overloadThreshold
-          : defaults.overloadThreshold,
-      overloadPenalty:
-        typeof raw.overloadPenalty === 'number' ? raw.overloadPenalty : defaults.overloadPenalty,
-      penaltyMultiplier:
-        typeof raw.penaltyMultiplier === 'number'
-          ? raw.penaltyMultiplier
-          : defaults.penaltyMultiplier,
       enabled: raw.enabled !== false,
+      overloadThreshold: typeof threshold === 'number' && Number.isSafeInteger(threshold)
+        && threshold > 0 ? threshold : 30,
     };
   }
 
-  private applyAdaptiveWeights(
-    edges: RouteEdgeWithRelations[],
-    usageMap: Map<string, number>,
-    config: RoutingConfig,
-  ): {
-    effectiveEdges: RouteEdgeWithRelations[];
-    routingReport: Record<string, unknown>;
-  } {
-    if (!config.enabled || usageMap.size === 0) {
-      return { effectiveEdges: edges, routingReport: {} };
-    }
+  private async chooseTransfer(
+    baseline: ShortestPath,
+    nodes: RouteNodeWithFloor[],
+    corridors: RouteEdgeWithRelations[],
+    vertical: RouteEdgeWithRelations[],
+  ) {
+    const routingReport: Record<string, unknown> = {};
+    const original = { path: baseline, routingReport };
+    const byId = new Map(vertical.map(edge => [edge.id, edge]));
+    const transfers = baseline.edgeIds.flatMap(id => byId.get(id) ?? []);
+    if (!transfers.some(edge => edge.fromNode.type === 'ELEVATOR')) return original;
 
-    const report: Record<string, unknown> = {};
-    const effectiveEdges = edges.map(edge => {
-      // Virtual vertical edges are generated in-memory and have no usage counter.
-      if (edge.id.startsWith('vertical:')) {
-        return edge;
+    const config = await this.loadRoutingConfig();
+    if (!config.enabled) return original;
+
+    const keys = new Map<string, string>();
+    for (const edge of vertical) {
+      const { type, code } = edge.fromNode;
+      if (code && (type === 'ELEVATOR' || type === 'STAIRS')) {
+        keys.set(edge.id, type + ':' + code);
       }
+    }
+    const usage = await this.analyticsService.countRecentUsage(keys);
+    const congested = (edge: RouteEdgeWithRelations) =>
+      (usage.get(keys.get(edge.id) ?? '') ?? 0) >= config.overloadThreshold;
+    const busy = transfers.filter(edge => edge.fromNode.type === 'ELEVATOR' && congested(edge));
+    if (!busy.length) return original;
 
-      const loadCount = usageMap.get(edge.id) ?? 0;
-      const baseWeight = edge.weight ?? edge.distance ?? 1;
-      const isOverloaded = loadCount >= config.overloadThreshold;
-      const overloadFactor = isOverloaded
-        ? 1 + (loadCount - config.overloadThreshold + 1) * 0.1
-        : 1;
-      const effectiveWeight = Math.round(
-        baseWeight * overloadFactor * (isOverloaded ? config.penaltyMultiplier : 1) +
-          (isOverloaded ? config.overloadPenalty : 0),
-      );
+    routingReport.overloaded = [...new Set(busy.map(edge => keys.get(edge.id)))];
+    routingReport.rerouted = false;
+    const pair = (edge: RouteEdgeWithRelations) =>
+      [edge.fromNode.floorId, edge.toNode.floorId].sort().join('|');
+    const replaced = new Set(busy.map(pair));
+    const retained = new Set(transfers.filter(edge => !busy.includes(edge)).map(edge => edge.id));
 
-      report[edge.id] = {
-        baseWeight,
-        effectiveWeight,
-        loadCount,
-        overloaded: isOverloaded,
-      };
-
-      return { ...edge, weight: effectiveWeight };
+    // Only replace congested legs. Keep the same ordered floor visits even for 2 -> 1 -> 2.
+    const alternatives = vertical.filter(edge =>
+      replaced.has(pair(edge)) && edge.fromNode.type === 'STAIRS' && !congested(edge)
+      && !isEvacuationStairNode(edge.fromNode) && !isEvacuationStairNode(edge.toNode));
+    if (!alternatives.length) return original;
+    const candidate = this.findShortestPath({
+      nodes,
+      edges: [...corridors, ...vertical.filter(edge => retained.has(edge.id)), ...alternatives],
+      fromNodeId: baseline.nodeIds[0],
+      toNodeId: baseline.nodeIds[baseline.nodeIds.length - 1],
     });
-
-    return { effectiveEdges, routingReport: report };
+    if (!candidate || candidate.totalDistance > baseline.totalDistance * 1.2) return original;
+    const changes = candidate.edgeIds.flatMap(id => byId.get(id) ?? []);
+    if (changes.length !== transfers.length || changes.some((edge, i) =>
+      edge.fromNode.floorId !== transfers[i].fromNode.floorId ||
+      edge.toNode.floorId !== transfers[i].toNode.floorId ||
+      (busy.includes(transfers[i]) ? !alternatives.includes(edge) : edge.id !== transfers[i].id))) return original;
+    routingReport.rerouted = true;
+    return { path: candidate, routingReport };
   }
 
   private findNearestExitNode(
@@ -1226,7 +1216,5 @@ export class RoutesService {
 
 type RoutingConfig = {
   overloadThreshold: number;
-  overloadPenalty: number;
-  penaltyMultiplier: number;
   enabled: boolean;
 };
