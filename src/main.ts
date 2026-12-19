@@ -5,6 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
 import { parseCorsOrigins } from './config/configuration';
+import { validationExceptionFactory } from './common/validation/validation-error.factory';
 import * as express from 'express';
 
 async function bootstrap() {
@@ -23,6 +24,7 @@ async function bootstrap() {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      exceptionFactory: validationExceptionFactory,
     }),
   );
   app.useWebSocketAdapter(new IoAdapter(app));

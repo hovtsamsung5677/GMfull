@@ -237,6 +237,19 @@ export class StoresService {
   }
 
   async create(dto: CreateStoreDto, isSuperAdmin: boolean): Promise<StoreAdminResponseDto> {
+    if (!dto.name?.trim()) {
+      throw new BadRequestException('Store name is required');
+    }
+    if (!dto.categoryId) {
+      throw new BadRequestException('Store categoryId is required');
+    }
+    if (!dto.floorId) {
+      throw new BadRequestException('Store floorId is required');
+    }
+    if (isSuperAdmin && !dto.tenantId) {
+      throw new BadRequestException('Store tenantId is required');
+    }
+
     await this.ensureReferencesExist(dto, dto.isActive ?? true, isSuperAdmin);
     const slug = await this.resolveSlug(dto.slug, dto.name);
 
@@ -254,7 +267,10 @@ export class StoresService {
             phone: dto.phone,
             email: dto.email,
             website: dto.website,
-            workingHours: dto.workingHours as Prisma.InputJsonValue | undefined,
+            workingHours:
+              dto.workingHours === null
+                ? Prisma.DbNull
+                : (dto.workingHours as Prisma.InputJsonValue | undefined),
             searchKeywords: dto.searchKeywords,
             logoAssetId: dto.logoAssetId,
             coverAssetId: dto.coverAssetId,
@@ -330,7 +346,10 @@ export class StoresService {
             phone: dto.phone,
             email: dto.email,
             website: dto.website,
-            workingHours: dto.workingHours as Prisma.InputJsonValue | undefined,
+            workingHours:
+              dto.workingHours === null
+                ? Prisma.DbNull
+                : (dto.workingHours as Prisma.InputJsonValue | undefined),
             searchKeywords: dto.searchKeywords,
             logoAssetId: dto.clearLogoAsset ? null : dto.logoAssetId,
             coverAssetId: dto.coverAssetId,

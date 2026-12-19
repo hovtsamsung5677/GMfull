@@ -13,7 +13,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { IsIdentifier } from '../../../common/decorators/identifier.decorator';
-import { Nullable } from '../../../common/decorators/nullable.decorator';
+import { Clearable } from '../../../common/decorators/nullable.decorator';
 import { toOptionalBoolean } from '../../../common/transformers/query.transformers';
 
 export class CreateStoreDto {
@@ -29,13 +29,13 @@ export class CreateStoreDto {
   slug?: string;
 
   @ApiPropertyOptional()
-  @Nullable()
+  @Clearable()
   @IsIdentifier()
   @IsOptional()
   tenantId?: string | null;
 
   @ApiPropertyOptional()
-  @Nullable()
+  @Clearable()
   @IsIdentifier()
   @IsOptional()
   categoryId?: string | null;
@@ -44,43 +44,43 @@ export class CreateStoreDto {
     nullable: true,
     description: 'Existing floor id used to validate linked map objects and route nodes.',
   })
-  @Nullable()
   @IsIdentifier()
+  @Clearable()
   @IsOptional()
   floorId?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  description?: string;
+  description?: string | null;
 
   @ApiPropertyOptional({ example: '1-105' })
   @IsOptional()
   @IsString()
   @MaxLength(80)
-  roomNumber?: string;
+  roomNumber?: string | null;
 
   @ApiPropertyOptional({ example: '+79990000000' })
   @IsOptional()
   @IsString()
   @MaxLength(32)
-  phone?: string;
+  phone?: string | null;
 
   @ApiPropertyOptional({ example: 'store@example.com' })
   @IsOptional()
   @IsEmail()
-  email?: string;
+  email?: string | null;
 
   @ApiPropertyOptional({ example: 'https://example.com' })
   @IsOptional()
   @IsString()
   @MaxLength(255)
-  website?: string;
+  website?: string | null;
 
   @ApiPropertyOptional({ type: Object })
   @IsOptional()
   @IsObject()
-  workingHours?: Record<string, unknown>;
+  workingHours?: Record<string, unknown> | null;
 
   @ApiPropertyOptional({
     example: 'coffee drinks cafe food',
@@ -88,34 +88,34 @@ export class CreateStoreDto {
   })
   @IsOptional()
   @IsString()
-  searchKeywords?: string;
+  searchKeywords?: string | null;
 
   @ApiPropertyOptional()
-  @Nullable()
+  @Clearable()
   @IsIdentifier()
   @IsOptional()
   logoAssetId?: string | null;
 
   @ApiPropertyOptional()
-  @Nullable()
+  @Clearable()
   @IsIdentifier()
   @IsOptional()
   coverAssetId?: string | null;
 
   @ApiPropertyOptional({ description: 'Equirectangular image used by the 360-degree viewer.' })
-  @Nullable()
+  @Clearable()
   @IsIdentifier()
   @IsOptional()
   panoramaAssetId?: string | null;
 
   @ApiPropertyOptional({ description: 'Optional store marker X on the 900x600 plan.' })
-  @Nullable()
+  @Clearable()
   @IsOptional()
   @IsNumber()
   mapX?: number | null;
 
   @ApiPropertyOptional({ description: 'Optional store marker Y on the 900x600 plan.' })
-  @Nullable()
+  @Clearable()
   @IsOptional()
   @IsNumber()
   mapY?: number | null;
@@ -151,8 +151,8 @@ export class CreateStoreDto {
     description:
       'Preferred existing MapObject id. It must be linked to this store. Send null to clear the preference.',
   })
-  @Nullable()
   @IsIdentifier()
+  @Clearable()
   @IsOptional()
   primaryMapObjectId?: string | null;
 
@@ -161,8 +161,8 @@ export class CreateStoreDto {
     description:
       'Preferred existing STORE_ANCHOR RouteNode id. It must be linked through a store map object.',
   })
-  @Nullable()
   @IsIdentifier()
+  @Clearable()
   @IsOptional()
   primaryRouteNodeId?: string | null;
 

@@ -30,13 +30,13 @@ export class CreateCategoryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  description?: string;
+  description?: string | null;
 
   @ApiPropertyOptional({ example: 'shirt' })
   @IsOptional()
   @IsString()
   @MaxLength(80)
-  icon?: string;
+  icon?: string | null;
 
   @ApiPropertyOptional({ example: 0, minimum: 0 })
   @IsOptional()

@@ -236,7 +236,7 @@ export class RouteNodesService {
         scaleX: dto.scaleX,
         scaleY: dto.scaleY,
         scaleZ: dto.scaleZ,
-        mapObjectId: effectiveMapObjectId ?? undefined,
+        mapObjectId: effectiveMapObjectId,
         metadata:
           dto.metadata === undefined
             ? undefined

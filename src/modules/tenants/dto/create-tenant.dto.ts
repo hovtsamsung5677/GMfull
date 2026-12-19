@@ -13,29 +13,29 @@ export class CreateTenantDto {
   @IsOptional()
   @IsString()
   @MaxLength(200)
-  legalName?: string;
+  legalName?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  description?: string;
+  description?: string | null;
 
   @ApiPropertyOptional({ example: '+79990000000' })
   @IsOptional()
   @IsString()
   @MaxLength(32)
-  phone?: string;
+  phone?: string | null;
 
   @ApiPropertyOptional({ example: 'manager@example.com' })
   @IsOptional()
   @IsEmail()
-  email?: string;
+  email?: string | null;
 
   @ApiPropertyOptional({ example: 'https://example.com' })
   @IsOptional()
   @IsString()
   @MaxLength(255)
-  website?: string;
+  website?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()

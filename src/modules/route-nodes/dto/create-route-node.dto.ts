@@ -12,7 +12,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { Nullable } from '../../../common/decorators/nullable.decorator';
+import { Clearable } from '../../../common/decorators/nullable.decorator';
 import {
   toOptionalBoolean,
   toOptionalNumber,
@@ -38,10 +38,11 @@ export class CreateRouteNodeDto {
   name?: string;
 
   @ApiPropertyOptional({ example: 'F1-ENTRANCE-1' })
+  @Clearable()
   @IsOptional()
   @IsString()
   @MaxLength(120)
-  code?: string;
+  code?: string | null;
 
   @ApiProperty({
     example: 120,
@@ -127,7 +128,7 @@ export class CreateRouteNodeDto {
     description:
       'Existing MapObject id on the same floor. Used to anchor the route node to a map/3D object.',
   })
-  @Nullable()
+  @Clearable()
   @IsOptional()
   @IsString()
   mapObjectId?: string | null;

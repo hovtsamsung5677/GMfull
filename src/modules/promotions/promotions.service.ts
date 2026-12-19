@@ -71,6 +71,7 @@ interface PromotionReferenceInput {
   isActive: boolean;
   deriveTenantFromStore: boolean;
   isSuperAdmin: boolean;
+  tenantIdExplicit: boolean;
 }
 
 @Injectable()
@@ -138,6 +139,9 @@ export class PromotionsService {
     const startsAt = this.parseDate(dto.startsAt);
     const endsAt = this.parseDate(dto.endsAt);
     this.ensureValidDateRange(startsAt, endsAt);
+    if ((dto.isActive ?? true) && (!startsAt || !endsAt)) {
+      throw new BadRequestException('Active promotion requires startsAt and endsAt');
+    }
 
     const storeId = dto.storeId ?? null;
     const tenantId = await this.ensureReferencesValid({
@@ -145,8 +149,10 @@ export class PromotionsService {
       tenantId: dto.tenantId ?? null,
       imageAssetId: dto.imageAssetId ?? null,
       isActive: dto.isActive ?? true,
-      deriveTenantFromStore: storeId !== null && dto.tenantId === undefined,
+      deriveTenantFromStore:
+        storeId !== null && (dto.tenantId === undefined || dto.tenantId === null),
       isSuperAdmin,
+      tenantIdExplicit: dto.tenantId !== undefined,
     });
 
     try {
@@ -195,11 +201,14 @@ export class PromotionsService {
     const startsAt = dto.startsAt === undefined ? existing.startsAt : this.parseDate(dto.startsAt);
     const endsAt = dto.endsAt === undefined ? existing.endsAt : this.parseDate(dto.endsAt);
     this.ensureValidDateRange(startsAt, endsAt);
+    const isActive = dto.isActive ?? existing.isActive;
+    if (isActive && (!startsAt || !endsAt)) {
+      throw new BadRequestException('Active promotion requires startsAt and endsAt');
+    }
 
     const storeId = dto.storeId === undefined ? existing.storeId : dto.storeId;
     const requestedTenantId = dto.tenantId === undefined ? existing.tenantId : dto.tenantId;
     const imageAssetId = dto.imageAssetId === undefined ? existing.imageAssetId : dto.imageAssetId;
-    const isActive = dto.isActive ?? existing.isActive;
 
     const tenantId = await this.ensureReferencesValid({
       storeId,
@@ -207,8 +216,10 @@ export class PromotionsService {
       imageAssetId,
       isActive,
       isSuperAdmin,
+      tenantIdExplicit: dto.tenantId !== undefined,
       deriveTenantFromStore:
-        dto.storeId !== undefined && dto.storeId !== null && dto.tenantId === undefined,
+        storeId !== null &&
+        (dto.storeId !== undefined || dto.tenantId === null),
     });
 
     try {
@@ -360,7 +371,7 @@ export class PromotionsService {
   private async ensureReferencesValid(input: PromotionReferenceInput): Promise<string | null> {
     let tenantId = input.tenantId;
 
-    if (!input.isSuperAdmin && input.tenantId !== null) {
+    if (!input.isSuperAdmin && input.tenantIdExplicit && input.tenantId !== null) {
       throw new BadRequestException(
         'Non-admin users cannot specify tenantId; it is derived from the store',
       );
@@ -368,10 +379,6 @@ export class PromotionsService {
 
     if (input.isActive && input.storeId === null) {
       throw new BadRequestException('Active promotion requires storeId');
-    }
-
-    if (input.isActive && input.tenantId === null) {
-      throw new BadRequestException('Active promotion requires tenantId');
     }
 
     if (input.storeId !== null) {
@@ -398,6 +405,10 @@ export class PromotionsService {
       if (input.isActive && (!store.isActive || !store.isVisible)) {
         throw new BadRequestException('Active promotion requires an active and visible store');
       }
+    }
+
+    if (input.isActive && tenantId === null) {
+      throw new BadRequestException('Active promotion requires tenantId');
     }
 
     if (tenantId !== null) {

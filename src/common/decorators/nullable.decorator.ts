@@ -16,3 +16,11 @@ import { Transform } from 'class-transformer';
 export function Nullable() {
   return Transform(({ value }) => (value === null || value === '' ? undefined : value));
 }
+
+/**
+ * Preserves `null` (so services can clear nullable fields) while treating an
+ * empty string like an omitted value, matching the legacy @Nullable behavior.
+ */
+export function Clearable() {
+  return Transform(({ value }) => (value === '' ? undefined : value));
+}

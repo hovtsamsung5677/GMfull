@@ -62,6 +62,11 @@ export class HeaderBannersService {
   }
 
   async create(dto: CreateHeaderBannerDto, userId: string): Promise<HeaderBannerResponseDto> {
+    const isActive = dto.isActive ?? true;
+    if (isActive && !dto.assetId) {
+      throw new BadRequestException('Active header banner requires an image or video');
+    }
+
     await this.ensureStoreExists(dto.targetStoreId);
 
     try {
@@ -72,7 +77,7 @@ export class HeaderBannersService {
           linkUrl: dto.linkUrl?.trim(),
           assetId: dto.assetId ?? null,
           targetStoreId: dto.targetStoreId ?? null,
-          isActive: dto.isActive ?? true,
+          isActive,
           sortOrder: dto.sortOrder ?? 0,
           createdById: userId,
           updatedById: userId,
@@ -98,6 +103,12 @@ export class HeaderBannersService {
       throw new NotFoundException('Header banner not found');
     }
 
+    const isActive = dto.isActive ?? existing.isActive;
+    const assetId = dto.assetId === undefined ? existing.assetId : dto.assetId;
+    if (isActive && !assetId) {
+      throw new BadRequestException('Active header banner requires an image or video');
+    }
+
     await this.ensureStoreExists(dto.targetStoreId);
 
     try {
@@ -105,8 +116,18 @@ export class HeaderBannersService {
         where: { id },
         data: {
           title: dto.title === undefined ? undefined : dto.title.trim(),
-          subtitle: dto.subtitle === undefined ? undefined : dto.subtitle?.trim(),
-          linkUrl: dto.linkUrl === undefined ? undefined : dto.linkUrl?.trim(),
+          subtitle:
+            dto.subtitle === undefined
+              ? undefined
+              : dto.subtitle === null
+                ? null
+                : dto.subtitle.trim(),
+          linkUrl:
+            dto.linkUrl === undefined
+              ? undefined
+              : dto.linkUrl === null
+                ? null
+                : dto.linkUrl.trim(),
           assetId: dto.assetId === undefined ? undefined : (dto.assetId ?? null),
           targetStoreId: dto.targetStoreId === undefined ? undefined : (dto.targetStoreId ?? null),
           isActive: dto.isActive,
