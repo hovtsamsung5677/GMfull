@@ -462,7 +462,7 @@ describe("Promotion Store/Tenant lifecycle (e2e)", () => {
       .expect(200);
   });
 
-  it("requires explicit Store and Tenant links for active promotions", async () => {
+  it("requires an explicit Store link for active promotions and derives Tenant from the store", async () => {
     const tenant = await createTenant("promotion-required-links");
     const store = await createStore("promotion-required-links", tenant.id);
     const baseBody = {
@@ -482,7 +482,7 @@ describe("Promotion Store/Tenant lifecycle (e2e)", () => {
       })
       .expect(400);
 
-    await request(app.getHttpServer())
+    const derivedFromStore = await request(app.getHttpServer())
       .post("/api/admin/promotions")
       .set("Authorization", `Bearer ${tokens.SUPER_ADMIN}`)
       .send({
@@ -490,7 +490,9 @@ describe("Promotion Store/Tenant lifecycle (e2e)", () => {
         slug: `${prefix}-missing-tenant`,
         storeId: store.id,
       })
-      .expect(400);
+      .expect(201);
+    promotionIds.push(derivedFromStore.body.id);
+    expect(derivedFromStore.body.tenantId).toBe(tenant.id);
   });
 
   it("rejects activation for unavailable or inconsistent targets", async () => {

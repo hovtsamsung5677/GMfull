@@ -4,12 +4,15 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
 import { NoHtmlTags } from '../../../common/validation/no-html-tags.decorator';
+
+const SAFE_LINK_URL = /^(?:\/(?!\/)|https?:\/\/)/i;
 
 export class CreateHeaderBannerDto {
   @ApiProperty({ example: 'Гранд-открытие', minLength: 1, maxLength: 200 })
@@ -30,6 +33,9 @@ export class CreateHeaderBannerDto {
   @IsOptional()
   @IsString()
   @MaxLength(2048)
+  @Matches(SAFE_LINK_URL, {
+    message: 'Ссылка должна начинаться с «/» или с «http://» / «https://»',
+  })
   @NoHtmlTags({ message: 'Ссылка не должна содержать HTML-теги' })
   linkUrl?: string | null;
 

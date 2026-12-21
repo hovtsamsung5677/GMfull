@@ -78,7 +78,7 @@ export class CreatePromotionDto {
   @IsOptional()
   @IsString()
   @MaxLength(2048)
-  @Matches(/^(\/|https?:\/\/)/i, {
+  @Matches(/^(?:\/(?!\/)|https?:\/\/)/i, {
     message: 'buttonUrl must be an application-relative path or an http(s) URL',
   })
   @Clearable()

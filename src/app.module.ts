@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { validate } from './config/configuration';
 import { AdCampaignAssignmentsModule } from './modules/ad-campaign-assignments/ad-campaign-assignments.module';
 import { AdCampaignsModule } from './modules/ad-campaigns/ad-campaigns.module';
@@ -36,6 +38,13 @@ import { UsersModule } from './modules/users/users.module';
       validate,
       cache: true,
     }),
+    ThrottlerModule.forRoot([
+      {
+        name: 'default',
+        ttl: 60_000,
+        limit: 600,
+      },
+    ]),
     HealthModule,
     AuthModule,
     UsersModule,
@@ -63,6 +72,12 @@ import { UsersModule } from './modules/users/users.module';
     AnalyticsExportsModule,
     SystemSettingsModule,
     RouteMaintenanceModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
   ],
 })
 export class AppModule {}

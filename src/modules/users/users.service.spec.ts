@@ -19,6 +19,9 @@ describe('UsersService', () => {
     role: {
       findUnique: jest.fn(),
     },
+    refreshToken: {
+      updateMany: jest.fn(),
+    },
   };
 
   const service = new UsersService(prisma as unknown as PrismaService);
@@ -164,6 +167,19 @@ describe('UsersService', () => {
     };
     expect(arg.data.passwordHash).toBe('hashed-password');
     expect(arg.data.email).toBe('new@example.com');
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+
+  it('does not revoke sessions on a plain profile update', async () => {
+    prisma.user.findUnique.mockResolvedValue({ id: 'u1', roleId: 'r1' });
+    prisma.user.update.mockResolvedValue(user);
+
+    await service.update('u1', { fullName: 'Only Name' } as never);
+
+    expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 
   it('validates the role when it changes on update', async () => {

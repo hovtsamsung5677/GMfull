@@ -66,13 +66,16 @@ export class UsersService {
   }
 
   async update(id: string, dto: UpdateUserDto): Promise<UserResponseDto> {
-    await this.ensureUserExists(id);
+    const existing = await this.ensureUserExists(id);
 
     if (dto.roleId) {
       await this.ensureRoleExists(dto.roleId);
     }
 
     const passwordHash = dto.password ? await bcrypt.hash(dto.password, 10) : undefined;
+    const roleChanged = dto.roleId !== undefined && dto.roleId !== existing.roleId;
+    const shouldRevokeSessions =
+      dto.password !== undefined || dto.isActive === false || roleChanged;
 
     try {
       const user = await this.prisma.user.update({
@@ -87,6 +90,13 @@ export class UsersService {
         },
         include: userWithRole,
       });
+
+      if (shouldRevokeSessions) {
+        await this.prisma.refreshToken.updateMany({
+          where: { userId: id, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
 
       return this.toResponse(user);
     } catch (error) {
@@ -154,15 +164,17 @@ export class UsersService {
     };
   }
 
-  private async ensureUserExists(id: string): Promise<void> {
+  private async ensureUserExists(id: string): Promise<{ id: string; roleId?: string }> {
     const user = await this.prisma.user.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, roleId: true },
     });
 
     if (!user) {
       throw new NotFoundException('User not found');
     }
+
+    return user;
   }
 
   private async ensureRoleExists(roleId: string): Promise<void> {

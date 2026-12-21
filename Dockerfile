@@ -21,6 +21,7 @@ FROM builder AS migrate
 CMD ["npx", "prisma", "migrate", "deploy"]
 
 FROM node:22-slim AS runtime
+ENV NODE_ENV=production
 WORKDIR /app
 COPY package*.json ./
 RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
@@ -31,7 +32,7 @@ COPY --from=builder /app/dist ./dist
 RUN rm -rf node_modules/prisma node_modules/@prisma/studio-core node_modules/@prisma/dev \
     node_modules/@prisma/engines node_modules/@prisma/config node_modules/@electric-sql \
     node_modules/effect node_modules/deepmerge-ts node_modules/typescript
-RUN mkdir -p /app/uploads && chown -R node:node /app
+RUN mkdir -p /app/public/uploads && chown -R node:node /app/public
 USER node
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

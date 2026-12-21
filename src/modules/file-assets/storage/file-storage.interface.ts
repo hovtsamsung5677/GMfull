@@ -8,6 +8,8 @@ export interface StoreFileInput {
   buffer: Buffer;
   mimeType: string;
   size: number;
+  /** Server-derived extension (e.g. ".png"), preferred over the client filename. */
+  extension?: string;
 }
 
 export interface StoredFile {

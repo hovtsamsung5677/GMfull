@@ -4,10 +4,6 @@ import { Server } from 'socket.io';
 import { PanelStatusBroadcasterService } from './panel-status-broadcaster.service';
 
 @WebSocketGateway({
-  cors: {
-    origin: '*',
-    methods: ['GET', 'POST'],
-  },
   namespace: 'panels',
 })
 export class PanelsGateway implements OnGatewayInit {

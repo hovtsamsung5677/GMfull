@@ -6,6 +6,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { PanelsService } from './panels.service';
 import { PanelPublicResponseDto } from './dto/panel-public-response.dto';
 import { PanelHeartbeatDto, PanelHeartbeatResponseDto } from './dto/panel-heartbeat.dto';
@@ -33,6 +34,7 @@ export class PanelsPublicController {
   }
 
   @Post(':id/heartbeat')
+  @Throttle({ default: { limit: 300, ttl: 60_000 } })
   @HttpCode(200)
   @ApiOperation({
     summary: 'Report panel liveness and optional runtime status',

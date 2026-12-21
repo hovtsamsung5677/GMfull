@@ -9,6 +9,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { CreatePublicAdEventDto } from './dto/create-public-ad-event.dto';
 import { PublicAdEventResponseDto } from './dto/public-ad-event-response.dto';
@@ -20,6 +21,7 @@ export class PublicAdEventsController {
   constructor(private readonly publicAdEventsService: PublicAdEventsService) {}
 
   @Post('events')
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Track a public advertising impression or click',
     description:

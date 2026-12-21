@@ -39,7 +39,7 @@ export class S3FileStorageProvider implements FileStorageProviderInstance {
   }
 
   async store(input: StoreFileInput): Promise<StoredFile> {
-    const filename = this.buildFilename(input.originalName);
+    const filename = this.buildFilename(input.originalName, input.extension);
     const key = `${filename}`;
 
     const parallel = Math.max(
@@ -119,8 +119,8 @@ export class S3FileStorageProvider implements FileStorageProviderInstance {
     };
   }
 
-  private buildFilename(original: string): string {
-    const ext = this.ext(original);
+  private buildFilename(original: string, extension?: string): string {
+    const ext = extension ?? this.ext(original);
     return `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
   }
 

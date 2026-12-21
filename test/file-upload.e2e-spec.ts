@@ -76,12 +76,46 @@ describe("File asset upload (e2e)", () => {
     const res = await request(ctx.app.getHttpServer())
       .post("/api/admin/file-assets/upload")
       .set("Authorization", `Bearer ${ctx.session.accessToken}`)
-      .expect(500);
+      .expect(400);
 
-    // The controller throws a generic Error("No file uploaded") rather than a
-    // BadRequestException, so the runtime status is 500. The contract is that
-    // no asset is created.
     expect(res.body).not.toHaveProperty("id");
+  });
+
+  it("rejects active content uploads such as HTML", async () => {
+    await request(ctx.app.getHttpServer())
+      .post("/api/admin/file-assets/upload")
+      .set("Authorization", `Bearer ${ctx.session.accessToken}`)
+      .field("kind", "OTHER")
+      .attach("file", Buffer.from("<script>alert(1)</script>"), {
+        filename: "evil.html",
+        contentType: "text/html",
+      })
+      .expect(400);
+  });
+
+  it("derives the stored extension from the MIME type instead of the filename", async () => {
+    const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const res = await request(ctx.app.getHttpServer())
+      .post("/api/admin/file-assets/upload")
+      .set("Authorization", `Bearer ${ctx.session.accessToken}`)
+      .field("kind", "IMAGE")
+      .attach("file", pngMagic, {
+        filename: "evil.html",
+        contentType: "image/png",
+      })
+      .expect(201);
+
+    try {
+      expect(res.body.path).toMatch(/\.png$/);
+      expect(res.body.url).toMatch(/\/uploads\/\d+-[a-z0-9]+\.png$/);
+      expect(res.body.path).not.toContain("evil.html");
+    } finally {
+      await ctx.prisma.fileAsset.deleteMany({ where: { id: res.body.id } });
+      const diskFile = join(process.cwd(), "public", "uploads", res.body.path);
+      if (existsSync(diskFile)) {
+        unlinkSync(diskFile);
+      }
+    }
   });
 
   it("uploads a file and registers a LOCAL file asset", async () => {

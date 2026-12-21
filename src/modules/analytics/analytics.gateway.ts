@@ -4,10 +4,6 @@ import { Server } from 'socket.io';
 import { AnalyticsBroadcasterService } from './analytics-broadcaster.service';
 
 @WebSocketGateway({
-  cors: {
-    origin: '*',
-    methods: ['GET', 'POST'],
-  },
   namespace: 'analytics',
 })
 export class AnalyticsGateway implements OnGatewayInit {

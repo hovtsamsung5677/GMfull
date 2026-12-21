@@ -39,7 +39,7 @@ export class CreateFileAssetDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(2048)
-  @Matches(/^(https?:\/\/|\/)/i, {
+  @Matches(/^(?:https?:\/\/|\/(?!\/))/i, {
     message: 'url must be an HTTP(S) or application-relative URL',
   })
   url!: string;

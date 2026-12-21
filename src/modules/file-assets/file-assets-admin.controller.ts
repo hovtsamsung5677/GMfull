@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -22,6 +23,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -37,6 +39,11 @@ import {
   FILE_STORAGE_PROVIDER,
   FileStorageProviderInstance,
 } from './storage/file-storage.interface';
+import {
+  MAX_UPLOAD_BYTES,
+  uploadExtensionForMime,
+  uploadFileFilter,
+} from './upload.constants';
 
 interface UploadedMulterFile {
   originalname: string;
@@ -93,6 +100,7 @@ export class FileAssetsAdminController {
   }
 
   @Post('upload')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Upload a file from local PC',
     description:
@@ -100,14 +108,19 @@ export class FileAssetsAdminController {
   })
   @ApiCreatedResponse({ type: FileAssetResponseDto })
   @ApiBadRequestResponse({ description: 'No file uploaded or invalid file.' })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
+      fileFilter: uploadFileFilter,
+    }),
+  )
   upload(
     @UploadedFile() file: UploadedMulterFile,
     @CurrentUser('id') uploadedById: string,
     @Body('kind') kind?: string,
   ): Promise<FileAssetResponseDto> {
     if (!file) {
-      throw new Error('No file uploaded');
+      throw new BadRequestException('No file uploaded');
     }
 
     const stored = this.storageProvider.store({
@@ -115,6 +128,7 @@ export class FileAssetsAdminController {
       buffer: file.buffer,
       mimeType: file.mimetype,
       size: file.size,
+      extension: uploadExtensionForMime(file.mimetype),
     });
 
     const assetKind = Object.values(FileAssetKind).includes(kind as FileAssetKind)

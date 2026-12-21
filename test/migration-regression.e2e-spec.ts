@@ -481,6 +481,7 @@ describe('Prisma 7 migration regression (e2e)', () => {
           .send({
             title: `Migration E2E Banner ${runId}`,
             subtitle: 'regression',
+            assetId: panoramaAssetId,
             isActive: true,
             sortOrder: 0,
           })

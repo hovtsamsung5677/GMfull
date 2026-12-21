@@ -9,6 +9,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { CreatePublicAnalyticsEventDto } from './dto/create-public-analytics-event.dto';
 import { PublicAnalyticsEventResponseDto } from './dto/public-analytics-event-response.dto';
@@ -20,6 +21,7 @@ export class PublicAnalyticsEventsController {
   constructor(private readonly publicAnalyticsEventsService: PublicAnalyticsEventsService) {}
 
   @Post('events')
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Track a public visitor or navigation analytics event',
     description:

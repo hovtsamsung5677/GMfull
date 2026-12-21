@@ -216,6 +216,35 @@ describe('Malformed input handling (e2e)', () => {
         .expect(400);
     });
 
+    it('rejects HTML tags in store, banner and promotion text fields', async () => {
+      const auth = `Bearer ${session.accessToken}`;
+
+      const store = await request(app.getHttpServer())
+        .post('/api/admin/stores')
+        .set('Authorization', auth)
+        .send({ name: `${prefix}-<script>alert(1)</script>` })
+        .expect(400);
+      expect(JSON.stringify(store.body)).toContain('HTML');
+
+      const banner = await request(app.getHttpServer())
+        .post('/api/admin/header-banners')
+        .set('Authorization', auth)
+        .send({ title: '<img src=x onerror=alert(1)>', isActive: false })
+        .expect(400);
+      expect(JSON.stringify(banner.body)).toContain('HTML');
+
+      const promotion = await request(app.getHttpServer())
+        .post('/api/admin/promotions')
+        .set('Authorization', auth)
+        .send({
+          title: '<b>Promo</b>',
+          slug: `${prefix}-html-promotion`,
+          isActive: false,
+        })
+        .expect(400);
+      expect(JSON.stringify(promotion.body)).toContain('HTML');
+    });
+
     it('rejects an array system setting value', async () => {
       await request(app.getHttpServer())
         .post('/api/admin/system-settings')

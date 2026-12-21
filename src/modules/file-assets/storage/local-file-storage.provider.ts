@@ -24,7 +24,8 @@ export class LocalFileStorageProvider implements FileStorageProviderInstance {
 
   async store(input: StoreFileInput): Promise<StoredFile> {
     const safeName = this.sanitize(input.originalName);
-    const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}${this.ext(safeName)}`;
+    const extension = input.extension ?? this.ext(safeName);
+    const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}${extension}`;
     const fullPath = join(this.uploadsDir, filename);
     writeFileSync(fullPath, input.buffer);
 

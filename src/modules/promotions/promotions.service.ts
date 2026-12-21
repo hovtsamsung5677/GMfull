@@ -491,9 +491,11 @@ export class PromotionsService {
       'buttonText',
       'buttonUrl',
     ];
+    const record = sanitized as Record<string, unknown>;
     for (const field of stringFields) {
-      if (sanitized[field] !== undefined && sanitized[field] !== null) {
-        (sanitized as any)[field] = stripHtmlTags(sanitized[field] as string);
+      const value = record[field];
+      if (typeof value === 'string') {
+        record[field] = stripHtmlTags(value);
       }
     }
     return sanitized;
