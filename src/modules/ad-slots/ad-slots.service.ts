@@ -65,7 +65,7 @@ export class AdSlotsService {
 
   async findOne(id: string): Promise<AdSlotAdminResponseDto> {
     const slot = await this.prisma.adSlot.findFirst({
-      where: { id, deletedAt: null },
+      where: { id },
       include: adSlotAdminInclude,
     });
 
@@ -162,7 +162,6 @@ export class AdSlotsService {
     const search = query.search?.trim();
 
     return {
-      deletedAt: null,
       placement: query.placement,
       panelId: query.panelId,
       isActive: query.isActive,
@@ -185,7 +184,7 @@ export class AdSlotsService {
 
   private async findExisting(id: string, db: AdSlotWriteClient = this.prisma) {
     const slot = await db.adSlot.findFirst({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!slot) {
@@ -236,10 +235,12 @@ export class AdSlotsService {
     await this.validateState(state, db);
     await this.ensureCodeAvailable(state.code, existing.id, db);
 
+    const restore = existing.deletedAt !== null && state.isActive;
     const slot = await db.adSlot.update({
-      where: { id: existing.id, deletedAt: null },
+      where: { id: existing.id },
       data: {
         ...state,
+        ...(restore ? { deletedAt: null } : {}),
         placement: writePlacement ? state.placement : undefined,
         metadata: this.toJsonInput(dto.metadata),
         updatedById: userId,

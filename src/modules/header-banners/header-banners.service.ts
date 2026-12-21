@@ -115,6 +115,8 @@ export class HeaderBannersService {
     await this.ensureStoreExists(dto.targetStoreId);
 
     const sanitizedDto = this.sanitizeBannerDto(dto);
+    // Soft-deleted banner is restored only when it is explicitly made active.
+    const restore = existing.deletedAt !== null && isActive === true;
 
     try {
       const banner = await this.prisma.headerBanner.update({
@@ -137,6 +139,7 @@ export class HeaderBannersService {
           targetStoreId: sanitizedDto.targetStoreId === undefined ? undefined : (sanitizedDto.targetStoreId ?? null),
           isActive: sanitizedDto.isActive,
           sortOrder: sanitizedDto.sortOrder,
+          ...(restore ? { deletedAt: null } : {}),
           updatedById: userId,
         },
         include: bannerInclude,
@@ -149,7 +152,7 @@ export class HeaderBannersService {
 
   async remove(id: string, userId: string): Promise<HeaderBannerResponseDto> {
     const existing = await this.prisma.headerBanner.findFirst({
-      where: { id },
+      where: { id, deletedAt: null },
     });
 
     if (!existing) {
@@ -224,6 +227,7 @@ export class HeaderBannersService {
       placement: banner.placement,
       createdAt: banner.createdAt.toISOString(),
       updatedAt: banner.updatedAt.toISOString(),
+      deletedAt: banner.deletedAt ? banner.deletedAt.toISOString() : null,
     };
   }
 

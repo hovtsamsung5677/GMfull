@@ -118,7 +118,7 @@ export class PromotionsService {
 
   async findOne(id: string): Promise<PromotionAdminResponseDto> {
     const promotion = await this.prisma.promotion.findFirst({
-      where: { id, deletedAt: null },
+      where: { id },
       include: promotionAdminInclude,
     });
 
@@ -208,6 +208,7 @@ export class PromotionsService {
     if (isActive && (!startsAt || !endsAt)) {
       throw new BadRequestException('Active promotion requires startsAt and endsAt');
     }
+    const restore = existing.deletedAt !== null && isActive === true;
 
     const storeId = sanitizedDto.storeId === undefined ? existing.storeId : sanitizedDto.storeId;
     const requestedTenantId = sanitizedDto.tenantId === undefined ? existing.tenantId : sanitizedDto.tenantId;
@@ -241,6 +242,7 @@ export class PromotionsService {
           startsAt,
           endsAt,
           isActive: sanitizedDto.isActive,
+          ...(restore ? { deletedAt: null } : {}),
           sortOrder: sanitizedDto.sortOrder,
           metadata:
             sanitizedDto.metadata === null
@@ -285,7 +287,6 @@ export class PromotionsService {
     const search = query.search?.trim();
 
     return {
-      deletedAt: null,
       storeId: query.storeId,
       tenantId: query.tenantId,
       isActive: query.isActive,
@@ -346,7 +347,7 @@ export class PromotionsService {
 
   private async findExisting(id: string) {
     const promotion = await this.prisma.promotion.findFirst({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!promotion) {

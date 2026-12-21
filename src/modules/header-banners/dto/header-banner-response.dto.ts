@@ -42,4 +42,7 @@ export class HeaderBannerResponseDto {
 
   @ApiProperty()
   updatedAt: string;
+
+  @ApiPropertyOptional()
+  deletedAt: string | null;
 }

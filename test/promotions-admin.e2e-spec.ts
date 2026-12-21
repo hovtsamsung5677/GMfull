@@ -400,7 +400,7 @@ describe("Promotions admin API (e2e)", () => {
     );
   });
 
-  it("soft-deletes a promotion and excludes it from normal reads", async () => {
+  it("soft-deletes a promotion and keeps it visible in admin", async () => {
     const response = await request(app.getHttpServer())
       .delete(`/api/admin/promotions/${promotionId}`)
       .set("Authorization", `Bearer ${accessToken}`)
@@ -418,22 +418,36 @@ describe("Promotions admin API (e2e)", () => {
 
     expect(
       listResponse.body.some(
-        (promotion: { id: string }) => promotion.id === promotionId,
+        (promotion: { id: string; deletedAt: string | null }) =>
+          promotion.id === promotionId && promotion.deletedAt !== null,
       ),
-    ).toBe(false);
+    ).toBe(true);
 
-    await request(app.getHttpServer())
+    const deletedResponse = await request(app.getHttpServer())
       .get(`/api/admin/promotions/${promotionId}`)
       .set("Authorization", `Bearer ${accessToken}`)
-      .expect(404);
+      .expect(200);
+
+    expect(deletedResponse.body.deletedAt).toEqual(expect.any(String));
   });
 
-  it("rejects updates and repeated deletes for a soft-deleted promotion", async () => {
-    await request(app.getHttpServer())
+  it("restores a soft-deleted promotion when isActive is set to true", async () => {
+    const response = await request(app.getHttpServer())
       .patch(`/api/admin/promotions/${promotionId}`)
       .set("Authorization", `Bearer ${accessToken}`)
-      .send({ title: "Must not be updated" })
-      .expect(404);
+      .send({ isActive: true })
+      .expect(200);
+
+    expect(response.body.deletedAt).toBeNull();
+    expect(response.body.isActive).toBe(true);
+    expect(response.body.updatedById).toBe(testUserId);
+  });
+
+  it("returns 404 on repeated deletes of a soft-deleted promotion", async () => {
+    await request(app.getHttpServer())
+      .delete(`/api/admin/promotions/${promotionId}`)
+      .set("Authorization", `Bearer ${accessToken}`)
+      .expect(200);
 
     await request(app.getHttpServer())
       .delete(`/api/admin/promotions/${promotionId}`)

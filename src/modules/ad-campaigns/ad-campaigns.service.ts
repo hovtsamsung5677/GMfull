@@ -67,7 +67,7 @@ export class AdCampaignsService {
 
   async findOne(id: string): Promise<AdCampaignAdminResponseDto> {
     const campaign = await this.prisma.adCampaign.findFirst({
-      where: { id, deletedAt: null },
+      where: { id },
       include: adCampaignAdminInclude,
     });
 
@@ -188,7 +188,6 @@ export class AdCampaignsService {
     }
 
     return {
-      deletedAt: null,
       tenantId: query.tenantId,
       placement: query.placement,
       targetType: query.targetType,
@@ -214,7 +213,7 @@ export class AdCampaignsService {
 
   private async findExisting(id: string, db: AdCampaignWriteClient = this.prisma) {
     const campaign = await db.adCampaign.findFirst({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!campaign) {
@@ -267,8 +266,9 @@ export class AdCampaignsService {
 
     await this.validateState(state, db);
 
+    const restore = existing.deletedAt !== null && state.isActive;
     const campaign = await db.adCampaign.update({
-      where: { id: existing.id, deletedAt: null },
+      where: { id: existing.id },
       data: {
         name: dto.name === undefined ? undefined : dto.name.trim(),
         description: dto.description,
@@ -283,6 +283,7 @@ export class AdCampaignsService {
         priority: state.priority,
         impressionLimit: state.impressionLimit,
         isActive: state.isActive,
+        ...(restore ? { deletedAt: null } : {}),
         metadata: this.toJsonInput(dto.metadata),
         updatedById: userId,
       },

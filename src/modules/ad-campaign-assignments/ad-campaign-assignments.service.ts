@@ -39,7 +39,6 @@ export class AdCampaignAssignmentsService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
     const where: Prisma.AdCampaignAssignmentWhereInput = {
-      deletedAt: null,
       campaignId: query.campaignId,
       slotId: query.slotId,
       isActive: query.isActive,
@@ -69,7 +68,7 @@ export class AdCampaignAssignmentsService {
 
   async findOne(id: string): Promise<AdCampaignAssignmentAdminResponseDto> {
     const assignment = await this.prisma.adCampaignAssignment.findFirst({
-      where: { id, deletedAt: null },
+      where: { id },
       include: adCampaignAssignmentAdminInclude,
     });
 
@@ -139,7 +138,7 @@ export class AdCampaignAssignmentsService {
       if (dto.isActive) {
         return await runSerializableTransaction(this.prisma, async tx => {
           const existing = await tx.adCampaignAssignment.findFirst({
-            where: { id, deletedAt: null },
+            where: { id },
           });
 
           if (!existing) {
@@ -149,9 +148,10 @@ export class AdCampaignAssignmentsService {
           await this.validateReferences(tx, existing.campaignId, existing.slotId, true);
 
           const assignment = await tx.adCampaignAssignment.update({
-            where: { id, deletedAt: null },
+            where: { id },
             data: {
               isActive: true,
+              deletedAt: null,
               updatedById: userId,
             },
             include: adCampaignAssignmentAdminInclude,
@@ -162,7 +162,7 @@ export class AdCampaignAssignmentsService {
       }
 
       const assignment = await this.prisma.adCampaignAssignment.update({
-        where: { id, deletedAt: null },
+        where: { id },
         data: {
           isActive: false,
           updatedById: userId,

@@ -61,7 +61,6 @@ export class AdCreativesService {
     const creative = await this.prisma.adCreative.findFirst({
       where: {
         id,
-        deletedAt: null,
         campaign: {
           is: {
             deletedAt: null,
@@ -131,13 +130,15 @@ export class AdCreativesService {
 
     await this.validateState(state);
 
+    const restore = existing.deletedAt !== null && state.isActive;
+
     try {
       const creative = await this.prisma.adCreative.update({
         where: {
           id,
-          deletedAt: null,
         },
         data: {
+          ...(restore ? { deletedAt: null } : {}),
           assetId: state.assetId,
           title: this.normalizeNullableText(dto.title),
           description: this.normalizeNullableText(dto.description),
@@ -196,7 +197,6 @@ export class AdCreativesService {
 
     return {
       campaignId,
-      deletedAt: null,
       isActive: query.isActive,
       assetId: query.assetId,
       ...(search
@@ -235,7 +235,6 @@ export class AdCreativesService {
     const creative = await this.prisma.adCreative.findFirst({
       where: {
         id,
-        deletedAt: null,
         campaign: {
           is: {
             deletedAt: null,
