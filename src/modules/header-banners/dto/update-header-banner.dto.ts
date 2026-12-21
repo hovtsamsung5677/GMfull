@@ -9,24 +9,29 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { NoHtmlTags } from '../../../common/validation/no-html-tags.decorator';
 
 export class UpdateHeaderBannerDto {
   @ApiPropertyOptional({ minLength: 1, maxLength: 200 })
   @IsOptional()
   @IsString()
   @MinLength(1)
+  @MaxLength(200)
+  @NoHtmlTags({ message: 'Заголовок не должен содержать HTML-теги' })
   title?: string;
 
   @ApiPropertyOptional({ type: String, nullable: true, maxLength: 200 })
   @IsOptional()
   @IsString()
   @MaxLength(200)
+  @NoHtmlTags({ message: 'Подзаголовок не должен содержать HTML-теги' })
   subtitle?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true, maxLength: 2048 })
   @IsOptional()
   @IsString()
   @MaxLength(2048)
+  @NoHtmlTags({ message: 'Ссылка не должна содержать HTML-теги' })
   linkUrl?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })

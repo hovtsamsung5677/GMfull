@@ -16,12 +16,14 @@ import {
 import { IsIdentifier } from '../../../common/decorators/identifier.decorator';
 import { Clearable } from '../../../common/decorators/nullable.decorator';
 import { toOptionalBoolean } from '../../../common/transformers/query.transformers';
+import { NoHtmlTags } from '../../../common/validation/no-html-tags.decorator';
 
 export class CreatePromotionDto {
   @ApiProperty({ example: 'Скидка 20% на спортивную одежду' })
   @IsString()
   @MinLength(1)
   @MaxLength(200)
+  @NoHtmlTags({ message: 'Название не должно содержать HTML-теги' })
   title!: string;
 
   @ApiProperty({
@@ -31,6 +33,7 @@ export class CreatePromotionDto {
   @IsString()
   @MinLength(1)
   @MaxLength(200)
+  @NoHtmlTags({ message: 'Slug не должен содержать HTML-теги' })
   slug!: string;
 
   @ApiPropertyOptional({ nullable: true, maxLength: 5000 })
@@ -38,6 +41,7 @@ export class CreatePromotionDto {
   @IsString()
   @MaxLength(5000)
   @Clearable()
+  @NoHtmlTags({ message: 'Описание не должно содержать HTML-теги' })
   description?: string | null;
 
   @ApiPropertyOptional({
@@ -49,6 +53,7 @@ export class CreatePromotionDto {
   @IsString()
   @MaxLength(20000)
   @Clearable()
+  @NoHtmlTags({ message: 'Условия не должны содержать HTML-теги' })
   terms?: string | null;
 
   @ApiPropertyOptional({
@@ -60,6 +65,7 @@ export class CreatePromotionDto {
   @IsString()
   @MaxLength(120)
   @Clearable()
+  @NoHtmlTags({ message: 'Текст кнопки не должен содержать HTML-теги' })
   buttonText?: string | null;
 
   @ApiPropertyOptional({

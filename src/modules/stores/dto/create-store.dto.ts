@@ -15,17 +15,20 @@ import {
 import { IsIdentifier } from '../../../common/decorators/identifier.decorator';
 import { Clearable } from '../../../common/decorators/nullable.decorator';
 import { toOptionalBoolean } from '../../../common/transformers/query.transformers';
+import { NoHtmlTags } from '../../../common/validation/no-html-tags.decorator';
 
 export class CreateStoreDto {
   @ApiProperty({ example: 'GREEN Coffee' })
   @IsString()
   @MaxLength(160)
+  @NoHtmlTags({ message: 'Название не должно содержать HTML-теги' })
   name!: string;
 
   @ApiPropertyOptional({ example: 'green-coffee' })
   @IsOptional()
   @IsString()
   @MaxLength(180)
+  @NoHtmlTags({ message: 'Slug не должен содержать HTML-теги' })
   slug?: string;
 
   @ApiPropertyOptional()
@@ -52,18 +55,21 @@ export class CreateStoreDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @NoHtmlTags({ message: 'Описание не должно содержать HTML-теги' })
   description?: string | null;
 
   @ApiPropertyOptional({ example: '1-105' })
   @IsOptional()
   @IsString()
   @MaxLength(80)
+  @NoHtmlTags({ message: 'Номер кабинета не должен содержать HTML-теги' })
   roomNumber?: string | null;
 
   @ApiPropertyOptional({ example: '+79990000000' })
   @IsOptional()
   @IsString()
   @MaxLength(32)
+  @NoHtmlTags({ message: 'Телефон не должен содержать HTML-теги' })
   phone?: string | null;
 
   @ApiPropertyOptional({ example: 'store@example.com' })
@@ -75,6 +81,7 @@ export class CreateStoreDto {
   @IsOptional()
   @IsString()
   @MaxLength(255)
+  @NoHtmlTags({ message: 'Сайт не должен содержать HTML-теги' })
   website?: string | null;
 
   @ApiPropertyOptional({ type: Object })
@@ -88,6 +95,7 @@ export class CreateStoreDto {
   })
   @IsOptional()
   @IsString()
+  @NoHtmlTags({ message: 'Ключевые слова не должны содержать HTML-теги' })
   searchKeywords?: string | null;
 
   @ApiPropertyOptional()

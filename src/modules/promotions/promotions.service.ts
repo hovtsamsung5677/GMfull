@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { FileAssetKind, Prisma } from '../../generated/prisma/client';
 import { slugify } from '../../common/utils/slugify.util';
+import { stripHtmlTags } from '../../common/utils/sanitize.util';
 import { PrismaService } from '../../database/prisma.service';
 import { CreatePromotionDto } from './dto/create-promotion.dto';
 import { PromotionAdminResponseDto } from './dto/promotion-admin-response.dto';
@@ -133,48 +134,49 @@ export class PromotionsService {
     userId: string,
     isSuperAdmin: boolean,
   ): Promise<PromotionAdminResponseDto> {
-    const slug = slugify(dto.slug);
+    const sanitizedDto = this.sanitizePromotionDto(dto);
+    const slug = slugify(sanitizedDto.slug!);
     await this.ensureSlugAvailable(slug);
 
-    const startsAt = this.parseDate(dto.startsAt);
-    const endsAt = this.parseDate(dto.endsAt);
+    const startsAt = this.parseDate(sanitizedDto.startsAt);
+    const endsAt = this.parseDate(sanitizedDto.endsAt);
     this.ensureValidDateRange(startsAt, endsAt);
-    if ((dto.isActive ?? true) && (!startsAt || !endsAt)) {
+    if ((sanitizedDto.isActive ?? true) && (!startsAt || !endsAt)) {
       throw new BadRequestException('Active promotion requires startsAt and endsAt');
     }
 
-    const storeId = dto.storeId ?? null;
+    const storeId = sanitizedDto.storeId ?? null;
     const tenantId = await this.ensureReferencesValid({
       storeId,
-      tenantId: dto.tenantId ?? null,
-      imageAssetId: dto.imageAssetId ?? null,
-      isActive: dto.isActive ?? true,
+      tenantId: sanitizedDto.tenantId ?? null,
+      imageAssetId: sanitizedDto.imageAssetId ?? null,
+      isActive: sanitizedDto.isActive ?? true,
       deriveTenantFromStore:
-        storeId !== null && (dto.tenantId === undefined || dto.tenantId === null),
+        storeId !== null && (sanitizedDto.tenantId === undefined || sanitizedDto.tenantId === null),
       isSuperAdmin,
-      tenantIdExplicit: dto.tenantId !== undefined,
+      tenantIdExplicit: sanitizedDto.tenantId !== undefined,
     });
 
     try {
       return await this.prisma.promotion.create({
         data: {
-          title: dto.title,
+          title: sanitizedDto.title!,
           slug,
-          description: dto.description,
-          terms: dto.terms,
-          buttonText: dto.buttonText,
-          buttonUrl: dto.buttonUrl,
+          description: sanitizedDto.description,
+          terms: sanitizedDto.terms,
+          buttonText: sanitizedDto.buttonText,
+          buttonUrl: sanitizedDto.buttonUrl,
           tenantId,
           storeId,
-          imageAssetId: dto.imageAssetId ?? null,
+          imageAssetId: sanitizedDto.imageAssetId ?? null,
           startsAt,
           endsAt,
-          isActive: dto.isActive ?? true,
-          sortOrder: dto.sortOrder ?? 0,
+          isActive: sanitizedDto.isActive ?? true,
+          sortOrder: sanitizedDto.sortOrder ?? 0,
           metadata:
-            dto.metadata === null
+            sanitizedDto.metadata === null
               ? Prisma.DbNull
-              : (dto.metadata as Prisma.InputJsonValue | undefined),
+              : (sanitizedDto.metadata as Prisma.InputJsonValue | undefined),
           createdById: userId,
           updatedById: userId,
         },
@@ -192,23 +194,24 @@ export class PromotionsService {
     isSuperAdmin: boolean,
   ): Promise<PromotionAdminResponseDto> {
     const existing = await this.findExisting(id);
-    const slug = dto.slug === undefined ? undefined : slugify(dto.slug);
+    const sanitizedDto = this.sanitizePromotionDto(dto);
+    const slug = sanitizedDto.slug === undefined ? undefined : slugify(sanitizedDto.slug);
 
     if (slug !== undefined) {
       await this.ensureSlugAvailable(slug, id);
     }
 
-    const startsAt = dto.startsAt === undefined ? existing.startsAt : this.parseDate(dto.startsAt);
-    const endsAt = dto.endsAt === undefined ? existing.endsAt : this.parseDate(dto.endsAt);
+    const startsAt = sanitizedDto.startsAt === undefined ? existing.startsAt : this.parseDate(sanitizedDto.startsAt);
+    const endsAt = sanitizedDto.endsAt === undefined ? existing.endsAt : this.parseDate(sanitizedDto.endsAt);
     this.ensureValidDateRange(startsAt, endsAt);
-    const isActive = dto.isActive ?? existing.isActive;
+    const isActive = sanitizedDto.isActive ?? existing.isActive;
     if (isActive && (!startsAt || !endsAt)) {
       throw new BadRequestException('Active promotion requires startsAt and endsAt');
     }
 
-    const storeId = dto.storeId === undefined ? existing.storeId : dto.storeId;
-    const requestedTenantId = dto.tenantId === undefined ? existing.tenantId : dto.tenantId;
-    const imageAssetId = dto.imageAssetId === undefined ? existing.imageAssetId : dto.imageAssetId;
+    const storeId = sanitizedDto.storeId === undefined ? existing.storeId : sanitizedDto.storeId;
+    const requestedTenantId = sanitizedDto.tenantId === undefined ? existing.tenantId : sanitizedDto.tenantId;
+    const imageAssetId = sanitizedDto.imageAssetId === undefined ? existing.imageAssetId : sanitizedDto.imageAssetId;
 
     const tenantId = await this.ensureReferencesValid({
       storeId,
@@ -216,33 +219,33 @@ export class PromotionsService {
       imageAssetId,
       isActive,
       isSuperAdmin,
-      tenantIdExplicit: dto.tenantId !== undefined,
+      tenantIdExplicit: sanitizedDto.tenantId !== undefined,
       deriveTenantFromStore:
         storeId !== null &&
-        (dto.storeId !== undefined || dto.tenantId === null),
+        (sanitizedDto.storeId !== undefined || sanitizedDto.tenantId === null),
     });
 
     try {
       return await this.prisma.promotion.update({
         where: { id },
         data: {
-          title: dto.title,
+          title: sanitizedDto.title,
           slug,
-          description: dto.description,
-          terms: dto.terms,
-          buttonText: dto.buttonText,
-          buttonUrl: dto.buttonUrl,
+          description: sanitizedDto.description,
+          terms: sanitizedDto.terms,
+          buttonText: sanitizedDto.buttonText,
+          buttonUrl: sanitizedDto.buttonUrl,
           tenantId,
           storeId,
           imageAssetId,
           startsAt,
           endsAt,
-          isActive: dto.isActive,
-          sortOrder: dto.sortOrder,
+          isActive: sanitizedDto.isActive,
+          sortOrder: sanitizedDto.sortOrder,
           metadata:
-            dto.metadata === null
+            sanitizedDto.metadata === null
               ? Prisma.DbNull
-              : (dto.metadata as Prisma.InputJsonValue | undefined),
+              : (sanitizedDto.metadata as Prisma.InputJsonValue | undefined),
           updatedById: userId,
         },
         include: promotionAdminInclude,
@@ -474,6 +477,26 @@ export class PromotionsService {
     if (startsAt && endsAt && startsAt.getTime() >= endsAt.getTime()) {
       throw new BadRequestException('startsAt must be earlier than endsAt');
     }
+  }
+
+  private sanitizePromotionDto(
+    dto: CreatePromotionDto | UpdatePromotionDto,
+  ): CreatePromotionDto | UpdatePromotionDto {
+    const sanitized = { ...dto };
+    const stringFields: (keyof typeof sanitized)[] = [
+      'title',
+      'slug',
+      'description',
+      'terms',
+      'buttonText',
+      'buttonUrl',
+    ];
+    for (const field of stringFields) {
+      if (sanitized[field] !== undefined && sanitized[field] !== null) {
+        (sanitized as any)[field] = stripHtmlTags(sanitized[field] as string);
+      }
+    }
+    return sanitized;
   }
 
   private handlePrismaError(error: unknown): never {

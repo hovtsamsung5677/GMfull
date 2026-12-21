@@ -10,6 +10,7 @@ import {
   updatePrimaryStoreRelationMetadata,
 } from '../../common/utils/store-primary.util';
 import { slugify } from '../../common/utils/slugify.util';
+import { stripHtmlTags } from '../../common/utils/sanitize.util';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateStoreDto } from './dto/create-store.dto';
 import { StoreAdminResponseDto } from './dto/store-admin-response.dto';
@@ -250,43 +251,45 @@ export class StoresService {
       throw new BadRequestException('Store tenantId is required');
     }
 
-    await this.ensureReferencesExist(dto, dto.isActive ?? true, isSuperAdmin);
-    const slug = await this.resolveSlug(dto.slug, dto.name);
+    const sanitizedDto = this.sanitizeStoreDto(dto);
+
+    await this.ensureReferencesExist(sanitizedDto, sanitizedDto.isActive ?? true, isSuperAdmin);
+    const slug = await this.resolveSlug(sanitizedDto.slug ?? undefined, sanitizedDto.name!);
 
     try {
       const store = await this.prisma.$transaction(async tx => {
         const created = await tx.store.create({
           data: {
-            name: dto.name,
+            name: sanitizedDto.name!,
             slug,
-            tenantId: dto.tenantId,
-            categoryId: dto.categoryId,
-            floorId: dto.floorId,
-            description: dto.description,
-            roomNumber: dto.roomNumber,
-            phone: dto.phone,
-            email: dto.email,
-            website: dto.website,
+            tenantId: sanitizedDto.tenantId,
+            categoryId: sanitizedDto.categoryId,
+            floorId: sanitizedDto.floorId,
+            description: sanitizedDto.description,
+            roomNumber: sanitizedDto.roomNumber,
+            phone: sanitizedDto.phone,
+            email: sanitizedDto.email,
+            website: sanitizedDto.website,
             workingHours:
-              dto.workingHours === null
+              sanitizedDto.workingHours === null
                 ? Prisma.DbNull
-                : (dto.workingHours as Prisma.InputJsonValue | undefined),
-            searchKeywords: dto.searchKeywords,
-            logoAssetId: dto.logoAssetId,
-            coverAssetId: dto.coverAssetId,
-            panoramaAssetId: dto.panoramaAssetId,
-            mapX: dto.mapX,
-            mapY: dto.mapY,
-            isActive: dto.isActive ?? true,
-            isVisible: dto.isVisible ?? true,
+                : (sanitizedDto.workingHours as Prisma.InputJsonValue | undefined),
+            searchKeywords: sanitizedDto.searchKeywords,
+            logoAssetId: sanitizedDto.logoAssetId,
+            coverAssetId: sanitizedDto.coverAssetId,
+            panoramaAssetId: sanitizedDto.panoramaAssetId,
+            mapX: sanitizedDto.mapX,
+            mapY: sanitizedDto.mapY,
+            isActive: sanitizedDto.isActive ?? true,
+            isVisible: sanitizedDto.isVisible ?? true,
           },
         });
 
-        await this.syncStoreMapRelations(tx, created.id, dto, dto.floorId ?? null);
+        await this.syncStoreMapRelations(tx, created.id, sanitizedDto, sanitizedDto.floorId ?? null);
 
-        if (dto.floorId) {
+        if (sanitizedDto.floorId) {
           const existingMapObject = await tx.mapObject.findFirst({
-            where: { storeId: created.id, floorId: dto.floorId },
+            where: { storeId: created.id, floorId: sanitizedDto.floorId },
             select: { id: true },
           });
           if (!existingMapObject) {
@@ -294,7 +297,7 @@ export class StoresService {
               data: {
                 type: MapObjectType.STORE,
                 name: created.name,
-                floorId: dto.floorId,
+                floorId: sanitizedDto.floorId,
                 storeId: created.id,
               },
             });
@@ -310,6 +313,25 @@ export class StoresService {
     }
   }
 
+  private sanitizeStoreDto(dto: CreateStoreDto | UpdateStoreDto): CreateStoreDto | UpdateStoreDto {
+    const sanitized = { ...dto };
+    const stringFields: (keyof typeof sanitized)[] = [
+      'name',
+      'slug',
+      'description',
+      'roomNumber',
+      'phone',
+      'website',
+      'searchKeywords',
+    ];
+    for (const field of stringFields) {
+      if (sanitized[field] !== undefined && sanitized[field] !== null) {
+        (sanitized as any)[field] = stripHtmlTags(sanitized[field] as string);
+      }
+    }
+    return sanitized;
+  }
+
   async update(
     id: string,
     dto: UpdateStoreDto,
@@ -323,45 +345,47 @@ export class StoresService {
       await this.ensureTenantChangeAllowed(id);
     }
 
+    const sanitizedDto = this.sanitizeStoreDto(dto);
+
     await this.ensureReferencesExist(
-      dto,
-      tenantChanged && (dto.isActive ?? existing.isActive),
+      sanitizedDto,
+      tenantChanged && (sanitizedDto.isActive ?? existing.isActive),
       isSuperAdmin,
     );
-    const slug = dto.slug ? await this.resolveSlug(dto.slug, dto.slug, id, true) : undefined;
-    const effectiveFloorId = dto.floorId === undefined ? existing.floorId : dto.floorId;
+    const slug = sanitizedDto.slug ? await this.resolveSlug(sanitizedDto.slug, sanitizedDto.slug, id, true) : undefined;
+    const effectiveFloorId = sanitizedDto.floorId === undefined ? existing.floorId : sanitizedDto.floorId;
 
     try {
       const store = await this.prisma.$transaction(async tx => {
         await tx.store.update({
           where: { id },
           data: {
-            name: dto.name,
+            name: sanitizedDto.name,
             slug,
-            tenantId: dto.tenantId,
-            categoryId: dto.categoryId,
-            floorId: dto.floorId,
-            description: dto.description,
-            roomNumber: dto.roomNumber,
-            phone: dto.phone,
-            email: dto.email,
-            website: dto.website,
+            tenantId: sanitizedDto.tenantId,
+            categoryId: sanitizedDto.categoryId,
+            floorId: sanitizedDto.floorId,
+            description: sanitizedDto.description,
+            roomNumber: sanitizedDto.roomNumber,
+            phone: sanitizedDto.phone,
+            email: sanitizedDto.email,
+            website: sanitizedDto.website,
             workingHours:
-              dto.workingHours === null
+              sanitizedDto.workingHours === null
                 ? Prisma.DbNull
-                : (dto.workingHours as Prisma.InputJsonValue | undefined),
-            searchKeywords: dto.searchKeywords,
-            logoAssetId: dto.clearLogoAsset ? null : dto.logoAssetId,
-            coverAssetId: dto.coverAssetId,
-            panoramaAssetId: dto.panoramaAssetId,
-            mapX: dto.mapX,
-            mapY: dto.mapY,
-            isActive: dto.isActive,
-            isVisible: dto.isVisible,
+                : (sanitizedDto.workingHours as Prisma.InputJsonValue | undefined),
+            searchKeywords: sanitizedDto.searchKeywords,
+            logoAssetId: 'clearLogoAsset' in sanitizedDto && sanitizedDto.clearLogoAsset ? null : sanitizedDto.logoAssetId,
+            coverAssetId: sanitizedDto.coverAssetId,
+            panoramaAssetId: sanitizedDto.panoramaAssetId,
+            mapX: sanitizedDto.mapX,
+            mapY: sanitizedDto.mapY,
+            isActive: sanitizedDto.isActive,
+            isVisible: sanitizedDto.isVisible,
           },
         });
 
-        if (existing.isActive && dto.isActive === false) {
+        if (existing.isActive && sanitizedDto.isActive === false) {
           await tx.promotion.updateMany({
             where: {
               storeId: id,
@@ -375,7 +399,7 @@ export class StoresService {
           });
         }
 
-        await this.syncStoreMapRelations(tx, id, dto, effectiveFloorId, dto.floorId !== undefined);
+        await this.syncStoreMapRelations(tx, id, sanitizedDto, effectiveFloorId, sanitizedDto.floorId !== undefined);
 
         if (effectiveFloorId) {
           const existingMapObject = await tx.mapObject.findFirst({

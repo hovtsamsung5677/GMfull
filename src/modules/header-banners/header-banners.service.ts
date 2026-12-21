@@ -4,6 +4,7 @@ import { PrismaService as DbService } from '../../database/prisma.service';
 import { HeaderBannerQueryDto, HeaderBannerResponseDto } from './dto/header-banner-query.dto';
 import { CreateHeaderBannerDto } from './dto/create-header-banner.dto';
 import { UpdateHeaderBannerDto } from './dto/update-header-banner.dto';
+import { stripHtmlTags } from '../../common/utils/sanitize.util';
 
 const bannerInclude = {
   asset: { select: { id: true, filename: true, url: true, mimeType: true } },
@@ -69,16 +70,18 @@ export class HeaderBannersService {
 
     await this.ensureStoreExists(dto.targetStoreId);
 
+    const sanitizedDto = this.sanitizeBannerDto(dto);
+
     try {
       const banner = await this.prisma.headerBanner.create({
         data: {
-          title: dto.title.trim(),
-          subtitle: dto.subtitle?.trim(),
-          linkUrl: dto.linkUrl?.trim(),
-          assetId: dto.assetId ?? null,
-          targetStoreId: dto.targetStoreId ?? null,
+          title: sanitizedDto.title!.trim(),
+          subtitle: sanitizedDto.subtitle?.trim(),
+          linkUrl: sanitizedDto.linkUrl?.trim(),
+          assetId: sanitizedDto.assetId ?? null,
+          targetStoreId: sanitizedDto.targetStoreId ?? null,
           isActive,
-          sortOrder: dto.sortOrder ?? 0,
+          sortOrder: sanitizedDto.sortOrder ?? 0,
           createdById: userId,
           updatedById: userId,
         },
@@ -111,27 +114,29 @@ export class HeaderBannersService {
 
     await this.ensureStoreExists(dto.targetStoreId);
 
+    const sanitizedDto = this.sanitizeBannerDto(dto);
+
     try {
       const banner = await this.prisma.headerBanner.update({
         where: { id },
         data: {
-          title: dto.title === undefined ? undefined : dto.title.trim(),
+          title: sanitizedDto.title === undefined ? undefined : sanitizedDto.title.trim(),
           subtitle:
-            dto.subtitle === undefined
+            sanitizedDto.subtitle === undefined
               ? undefined
-              : dto.subtitle === null
+              : sanitizedDto.subtitle === null
                 ? null
-                : dto.subtitle.trim(),
+                : sanitizedDto.subtitle.trim(),
           linkUrl:
-            dto.linkUrl === undefined
+            sanitizedDto.linkUrl === undefined
               ? undefined
-              : dto.linkUrl === null
+              : sanitizedDto.linkUrl === null
                 ? null
-                : dto.linkUrl.trim(),
-          assetId: dto.assetId === undefined ? undefined : (dto.assetId ?? null),
-          targetStoreId: dto.targetStoreId === undefined ? undefined : (dto.targetStoreId ?? null),
-          isActive: dto.isActive,
-          sortOrder: dto.sortOrder,
+                : sanitizedDto.linkUrl.trim(),
+          assetId: sanitizedDto.assetId === undefined ? undefined : (sanitizedDto.assetId ?? null),
+          targetStoreId: sanitizedDto.targetStoreId === undefined ? undefined : (sanitizedDto.targetStoreId ?? null),
+          isActive: sanitizedDto.isActive,
+          sortOrder: sanitizedDto.sortOrder,
           updatedById: userId,
         },
         include: bannerInclude,
@@ -220,6 +225,19 @@ export class HeaderBannersService {
       createdAt: banner.createdAt.toISOString(),
       updatedAt: banner.updatedAt.toISOString(),
     };
+  }
+
+  private sanitizeBannerDto(
+    dto: CreateHeaderBannerDto | UpdateHeaderBannerDto,
+  ): CreateHeaderBannerDto | UpdateHeaderBannerDto {
+    const sanitized = { ...dto };
+    const stringFields: (keyof typeof sanitized)[] = ['title', 'subtitle', 'linkUrl'];
+    for (const field of stringFields) {
+      if (sanitized[field] !== undefined && sanitized[field] !== null) {
+        (sanitized as any)[field] = stripHtmlTags(sanitized[field] as string);
+      }
+    }
+    return sanitized;
   }
 
   private handlePrismaError(error: unknown): never {
