@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RouteNodeType } from '../../../generated/prisma/client';
+import { RouteDirection, RouteNodeType } from '../../../generated/prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -36,6 +36,14 @@ export class CreateRouteNodeDto {
   @IsString()
   @MaxLength(160)
   name?: string;
+
+  @ApiPropertyOptional({
+    enum: RouteDirection,
+    description: 'Movement direction for STAIRS/ESCALATOR nodes.',
+  })
+  @IsOptional()
+  @IsEnum(RouteDirection)
+  direction?: RouteDirection;
 
   @ApiPropertyOptional({ example: 'F1-ENTRANCE-1' })
   @Clearable()

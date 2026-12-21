@@ -9,11 +9,17 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { PrismaService } from '../../database/prisma.service';
 
 const infrastructureTypes = ['ELEVATOR', 'STAIRS', 'ESCALATOR', 'TOILET'] as const;
-const iconFields = { id: true, type: true, name: true, x: true, y: true, storeId: true } as const;
+const routeDirections = ['UP', 'DOWN', 'BOTH'] as const;
+type RouteDirectionValue = (typeof routeDirections)[number];
+const iconFields = { id: true, type: true, name: true, direction: true, x: true, y: true, storeId: true } as const;
 
 class SaveInfrastructureIconDto {
   @IsIn(infrastructureTypes)
   type!: (typeof infrastructureTypes)[number];
+
+  @IsOptional()
+  @IsIn(routeDirections)
+  direction?: RouteDirectionValue;
 
   @IsString()
   @Matches(/\S/)
@@ -67,7 +73,14 @@ export class InfrastructureIconsAdminController {
       throw new BadRequestException('Выберите карточку на этом этаже.');
     }
 
-    return { type: dto.type, name: dto.name.trim(), x: dto.x, y: dto.y, storeId: dto.storeId || null };
+    return {
+      type: dto.type,
+      name: dto.name.trim(),
+      direction: dto.direction ?? 'BOTH',
+      x: dto.x,
+      y: dto.y,
+      storeId: dto.storeId || null,
+    };
   }
 
   private iconScope(floorId: string, id: string) {

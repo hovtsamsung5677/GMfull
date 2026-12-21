@@ -6,8 +6,12 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { BuildEvacuationQueryDto } from './dto/build-evacuation-query.dto';
 import { BuildRouteToStoreQueryDto } from './dto/build-route-to-store-query.dto';
-import { BuildRouteToStoreResponseDto } from './dto/build-route-to-store-response.dto';
+import {
+  BuildRouteToStoreResponseDto,
+  RouteToStoreEvacuationDto,
+} from './dto/build-route-to-store-response.dto';
 import { BuildRouteQueryDto } from './dto/build-route-query.dto';
 import { BuildRouteResponseDto } from './dto/build-route-response.dto';
 import { RoutesService } from './routes.service';
@@ -28,6 +32,21 @@ export class RoutesPublicController {
   })
   build(@Query() query: BuildRouteQueryDto): Promise<BuildRouteResponseDto> {
     return this.routesService.build(query);
+  }
+
+  @Get('evacuation')
+  @ApiOperation({
+    summary:
+      'Build evacuation route from a route node to the nearest active evacuation (fire) stair.',
+  })
+  @ApiOkResponse({ type: RouteToStoreEvacuationDto })
+  @ApiNotFoundResponse({
+    description: 'Route node or evacuation stair was not found.',
+  })
+  buildEvacuation(
+    @Query() query: BuildEvacuationQueryDto,
+  ): Promise<RouteToStoreEvacuationDto> {
+    return this.routesService.buildEvacuation(query);
   }
 
   @Get('to-store')

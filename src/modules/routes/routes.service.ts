@@ -6,6 +6,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { AnalyticsService } from '../analytics/analytics.service';
 import { RouteEdgeResponseDto } from '../route-edges/dto/route-edge-response.dto';
 import { RouteNodeResponseDto } from '../route-nodes/dto/route-node-response.dto';
+import { BuildEvacuationQueryDto } from './dto/build-evacuation-query.dto';
 import { BuildRouteToStoreQueryDto } from './dto/build-route-to-store-query.dto';
 import {
   BuildRouteToStoreResponseDto,
@@ -426,26 +427,69 @@ export class RoutesService {
     };
   }
 
+  async buildEvacuation(
+    query: BuildEvacuationQueryDto,
+  ): Promise<RouteToStoreEvacuationDto> {
+    const fromNode = await this.prisma.routeNode.findUnique({
+      where: { id: query.fromNodeId },
+      include: routeNodeInclude,
+    });
+
+    if (!fromNode || !fromNode.isActive) {
+      throw new NotFoundException('From route node not found');
+    }
+
+    const result = await this.buildEvacuationRoute(fromNode, query.floorId);
+    if (!result) {
+      throw new NotFoundException('No active evacuation stair found');
+    }
+    if (!result.route) {
+      throw new NotFoundException('No route to evacuation stair found');
+    }
+    return result;
+  }
+
+  /**
+   * Builds a route from `fromNode` to the nearest active evacuation stair.
+   * Without `floorId` the whole active graph (all floors + vertical edges) is
+   * used, so the visitor can reach a stair on another floor if needed.
+   */
   async buildEvacuationRoute(
     fromNode: RouteNodeWithFloor,
     floorId?: string,
   ): Promise<RouteToStoreEvacuationDto | null> {
-    const targetFloorId = floorId ?? fromNode.floorId;
+    const graphWhere: Prisma.RouteNodeWhereInput = floorId
+      ? { floorId, isActive: true }
+      : { isActive: true };
+    const edgeWhere: Prisma.RouteEdgeWhereInput = floorId
+      ? {
+          floorId,
+          isActive: true,
+          fromNode: { isActive: true, floorId },
+          toNode: { isActive: true, floorId },
+        }
+      : {
+          isActive: true,
+          fromNode: { isActive: true },
+          toNode: { isActive: true },
+        };
 
     const [nodes, edges] = await this.prisma.$transaction([
       this.prisma.routeNode.findMany({
-        where: { floorId: targetFloorId, isActive: true },
+        where: graphWhere,
         include: routeNodeInclude,
       }),
       this.prisma.routeEdge.findMany({
-        where: { floorId: targetFloorId, isActive: true },
+        where: edgeWhere,
         include: routeEdgeInclude,
       }),
     ]);
 
     const nodeById = new Map(nodes.map(node => [node.id, node]));
     const activeEdges = edges.filter(edge => !this.isBlockedEdge(edge));
-    const edgeById = new Map(activeEdges.map(edge => [edge.id, edge]));
+    const verticalEdges = floorId ? [] : this.buildVerticalEdges(nodes);
+    const allEdges = activeEdges.concat(verticalEdges);
+    const edgeById = new Map(allEdges.map(edge => [edge.id, edge]));
 
     const evacuationStairs = nodes.filter(isEvacuationStairNode);
 
@@ -466,7 +510,7 @@ export class RoutesService {
     for (const stair of evacuationStairs) {
       const path = this.findShortestPath({
         nodes,
-        edges: activeEdges,
+        edges: allEdges,
         fromNodeId: fromNode.id,
         toNodeId: stair.id,
       });
@@ -614,13 +658,26 @@ export class RoutesService {
     const vertical: RouteEdgeWithRelations[] = [];
     const seenPairs = new Set<string>();
 
+    const allowsDirection = (from: RouteNodeWithFloor, to: RouteNodeWithFloor) => {
+      if (from.type !== 'STAIRS' && from.type !== 'ESCALATOR') return true;
+      const fromFloor = from.floor?.number ?? 0;
+      const toFloor = to.floor?.number ?? 0;
+      if (toFloor > fromFloor) return from.direction !== 'DOWN';
+      if (toFloor < fromFloor) return from.direction !== 'UP';
+      return true;
+    };
+
     const addPair = (a: RouteNodeWithFloor, b: RouteNodeWithFloor) => {
       if (a.floorId === b.floorId) return;
       const key = [a.id, b.id].sort().join('|');
       if (seenPairs.has(key)) return;
       seenPairs.add(key);
-      vertical.push(this.makeVerticalEdge(a, b, VERTICAL_BASE_COST));
-      vertical.push(this.makeVerticalEdge(b, a, VERTICAL_BASE_COST));
+      if (allowsDirection(a, b)) {
+        vertical.push(this.makeVerticalEdge(a, b, VERTICAL_BASE_COST, false));
+      }
+      if (allowsDirection(b, a)) {
+        vertical.push(this.makeVerticalEdge(b, a, VERTICAL_BASE_COST, false));
+      }
     };
 
     const byCode = new Map<string, RouteNodeWithFloor[]>();
@@ -655,6 +712,7 @@ export class RoutesService {
     from: RouteNodeWithFloor,
     to: RouteNodeWithFloor,
     baseCost = 0,
+    isBidirectional = true,
   ): RouteEdgeWithRelations {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
@@ -668,7 +726,7 @@ export class RoutesService {
       toNodeId: to.id,
       floorId: from.floorId,
       label: null,
-      isBidirectional: true,
+      isBidirectional,
       distance,
       weight,
       isActive: true,
@@ -887,6 +945,7 @@ export class RoutesService {
       type: node.type,
       name: node.name,
       code: node.code,
+      direction: node.direction,
       x: node.x,
       y: node.y,
       z: node.z,

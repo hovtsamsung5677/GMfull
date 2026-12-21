@@ -252,6 +252,7 @@ model RouteNode {
   scaleY      Float?
   scaleZ      Float?
   mapObjectId String?
+  direction   RouteDirection @default(BOTH)
   panel       Panel?        @relation("PanelStartNode")
   outgoing    RouteEdge[]   @relation("RouteEdgeFrom")
   incoming    RouteEdge[]   @relation("RouteEdgeTo")
@@ -558,22 +559,23 @@ model SharedRoute {
 }
 
 model FloorIcon {
-  id        String        @id @default(cuid())
+  id        String         @id @default(cuid())
   name      String
   floorId   String
   storeId   String?
   assetId   String?
   x         Float
   y         Float
-  z         Float         @default(0)
-  rotation  Float         @default(0)
-  scaleX    Float         @default(1)
-  scaleY    Float         @default(1)
-  sortOrder Int           @default(0)
-  isActive  Boolean       @default(true)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  type      FloorIconType @default(IMAGE)
+  z         Float          @default(0)
+  rotation  Float          @default(0)
+  scaleX    Float          @default(1)
+  scaleY    Float          @default(1)
+  sortOrder Int            @default(0)
+  isActive  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  type      FloorIconType  @default(IMAGE)
+  direction RouteDirection @default(BOTH)
   asset     FileAsset?    @relation(fields: [assetId], references: [id])
   floor     Floor         @relation(fields: [floorId], references: [id], onDelete: Cascade)
   store     Store?        @relation(fields: [storeId], references: [id])
@@ -682,6 +684,12 @@ enum MapObjectType {
   FOODCOURT
   REST_ZONE
   AD_ZONE
+}
+
+enum RouteDirection {
+  UP
+  DOWN
+  BOTH
 }
 
 enum RouteNodeType {

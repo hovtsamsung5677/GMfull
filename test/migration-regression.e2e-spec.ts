@@ -4,6 +4,7 @@ import {
   FileAssetKind,
   MapObjectType,
   Prisma,
+  RouteDirection,
   RouteNodeType,
 } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/database/prisma.service';
@@ -33,6 +34,7 @@ describe('Prisma 7 migration regression (e2e)', () => {
   const routeEdgeIds: string[] = [];
   const sharedTokens: string[] = [];
   const bannerIds: string[] = [];
+  const infrastructureIconIds: string[] = [];
 
   let floorId: string;
   let panoramaAssetId: string;
@@ -41,6 +43,12 @@ describe('Prisma 7 migration regression (e2e)', () => {
   let fromNodeId: string;
   let anchorNodeId: string;
   let blockedNodeId: string;
+  let evacuationStairId: string;
+  let upperFloorId: string;
+  let stairsUpLowerId: string;
+  let stairsUpUpperId: string;
+  let stairsDownLowerId: string;
+  let stairsDownUpperId: string;
 
   beforeAll(async () => {
     const created = await createE2EApp();
@@ -202,6 +210,87 @@ describe('Prisma 7 migration regression (e2e)', () => {
       select: { id: true },
     });
     routeEdgeIds.push(blockedEdge.id);
+
+    const evacuationStair = await prisma.routeNode.create({
+      data: {
+        type: RouteNodeType.STAIRS,
+        name: `Migration E2E Evacuation Stair ${runId}`,
+        floorId,
+        x: 30,
+        y: 0,
+        metadata: { isEvacuation: true },
+        isActive: true,
+      },
+      select: { id: true },
+    });
+    evacuationStairId = evacuationStair.id;
+    routeNodeIds.push(evacuationStairId);
+
+    const stairEdge = await prisma.routeEdge.create({
+      data: {
+        fromNodeId,
+        toNodeId: evacuationStairId,
+        floorId,
+        distance: 12,
+        weight: 12,
+        isActive: true,
+        isBidirectional: true,
+      },
+      select: { id: true },
+    });
+    routeEdgeIds.push(stairEdge.id);
+
+    const upperFloor = await prisma.floor.create({
+      data: {
+        number: 99000 + Math.floor(Math.random() * 900),
+        name: `Migration E2E Upper Floor ${runId}`,
+        isActive: true,
+      },
+      select: { id: true },
+    });
+    upperFloorId = upperFloor.id;
+    floorIds.push(upperFloorId);
+
+    const createStairsPair = async (
+      codeSuffix: string,
+      direction: RouteDirection,
+    ): Promise<[string, string]> => {
+      const code = `${prefix}-${codeSuffix}`;
+      const lower = await prisma.routeNode.create({
+        data: {
+          type: RouteNodeType.STAIRS,
+          name: `${code}-lower`,
+          floorId,
+          x: 100,
+          y: 100,
+          code,
+          direction,
+          isActive: true,
+        },
+        select: { id: true },
+      });
+      const upper = await prisma.routeNode.create({
+        data: {
+          type: RouteNodeType.STAIRS,
+          name: `${code}-upper`,
+          floorId: upperFloorId,
+          x: 100,
+          y: 100,
+          code,
+          direction,
+          isActive: true,
+        },
+        select: { id: true },
+      });
+      routeNodeIds.push(lower.id, upper.id);
+      return [lower.id, upper.id];
+    };
+
+    [stairsUpLowerId, stairsUpUpperId] = await createStairsPair('stairs-up', RouteDirection.UP);
+    [stairsDownLowerId, stairsDownUpperId] = await createStairsPair(
+      'stairs-down',
+      RouteDirection.DOWN,
+    );
   });
 
   afterAll(async () => {
@@ -213,6 +302,9 @@ describe('Prisma 7 migration regression (e2e)', () => {
         }
         if (routeEdgeIds.length > 0) {
           await prisma.routeEdge.deleteMany({ where: { id: { in: routeEdgeIds } } });
+        }
+        if (infrastructureIconIds.length > 0) {
+          await prisma.floorIcon.deleteMany({ where: { id: { in: infrastructureIconIds } } });
         }
         if (routeNodeIds.length > 0) {
           await prisma.routeNode.deleteMany({ where: { id: { in: routeNodeIds } } });
@@ -416,7 +508,60 @@ describe('Prisma 7 migration regression (e2e)', () => {
       expect(response.body.targetStore.id).toBe(storeId);
       expect(response.body.toNode.id).toBe(anchorNodeId);
       expect(response.body.totalDistance).toBe(10);
-      expect(response.body.evacuation).toBeNull();
+      expect(response.body.evacuation.stair.id).toBe(evacuationStairId);
+      expect(response.body.evacuation.route.totalDistance).toBe(22);
+    });
+
+    it('builds an evacuation route from the current node to the nearest fire stair', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/public/routes/evacuation')
+        .query({ fromNodeId: anchorNodeId })
+        .expect(200);
+
+      expect(response.body.stair.id).toBe(evacuationStairId);
+      expect(response.body.route.totalDistance).toBe(22);
+      expect(response.body.route.routePath.map((point: { nodeId: string }) => point.nodeId)).toEqual([
+        anchorNodeId,
+        fromNodeId,
+        evacuationStairId,
+      ]);
+    });
+
+    it('enforces STAIRS direction for vertical routing', async () => {
+      await request(app.getHttpServer())
+        .get('/api/public/routes/build')
+        .query({ fromNodeId: stairsUpUpperId, toNodeId: stairsUpLowerId })
+        .expect(404);
+
+      const up = await request(app.getHttpServer())
+        .get('/api/public/routes/build')
+        .query({ fromNodeId: stairsUpLowerId, toNodeId: stairsUpUpperId })
+        .expect(200);
+      expect(up.body.routePath.map((p: { nodeId: string }) => p.nodeId)).toEqual([
+        stairsUpLowerId,
+        stairsUpUpperId,
+      ]);
+
+      await request(app.getHttpServer())
+        .get('/api/public/routes/build')
+        .query({ fromNodeId: stairsDownLowerId, toNodeId: stairsDownUpperId })
+        .expect(404);
+
+      const down = await request(app.getHttpServer())
+        .get('/api/public/routes/build')
+        .query({ fromNodeId: stairsDownUpperId, toNodeId: stairsDownLowerId })
+        .expect(200);
+      expect(down.body.routePath.map((p: { nodeId: string }) => p.nodeId)).toEqual([
+        stairsDownUpperId,
+        stairsDownLowerId,
+      ]);
+    });
+
+    it('returns 404 when the evacuation route has no starting node', async () => {
+      await request(app.getHttpServer())
+        .get('/api/public/routes/evacuation')
+        .query({ fromNodeId: `${prefix}-missing-node` })
+        .expect(404);
     });
 
     it('rejects a to-store request without any store identifier', async () => {
@@ -458,6 +603,60 @@ describe('Prisma 7 migration regression (e2e)', () => {
       await request(app.getHttpServer())
         .get(`/api/public/shared-routes/${prefix}-unknown`)
         .expect(404);
+    });
+  });
+
+  describe('Stairs and escalator direction settings', () => {
+    it('stores direction on route nodes and infrastructure icons', async () => {
+      const createdNode = await request(app.getHttpServer())
+        .post('/api/admin/route-nodes')
+        .set('Authorization', `Bearer ${session.accessToken}`)
+        .send({
+          floorId,
+          type: 'ESCALATOR',
+          name: `Migration E2E Escalator ${runId}`,
+          x: 120,
+          y: 120,
+          direction: 'DOWN',
+        })
+        .expect(201);
+      routeNodeIds.push(createdNode.body.id);
+      expect(createdNode.body.direction).toBe('DOWN');
+
+      const patchedNode = await request(app.getHttpServer())
+        .patch(`/api/admin/route-nodes/${createdNode.body.id}`)
+        .set('Authorization', `Bearer ${session.accessToken}`)
+        .send({ direction: 'UP' })
+        .expect(200);
+      expect(patchedNode.body.direction).toBe('UP');
+
+      const createdIcon = await request(app.getHttpServer())
+        .post(`/api/admin/floors/${floorId}/infrastructure-icons`)
+        .set('Authorization', `Bearer ${session.accessToken}`)
+        .send({
+          type: 'ESCALATOR',
+          name: `Migration E2E Escalator icon ${runId}`,
+          direction: 'UP',
+          x: 150,
+          y: 150,
+        })
+        .expect(201);
+      infrastructureIconIds.push(createdIcon.body.id);
+      expect(createdIcon.body.direction).toBe('UP');
+
+      const patchedIcon = await request(app.getHttpServer())
+        .patch(`/api/admin/floors/${floorId}/infrastructure-icons/${createdIcon.body.id}`)
+        .set('Authorization', `Bearer ${session.accessToken}`)
+        .send({
+          type: 'STAIRS',
+          name: `Migration E2E Stairs icon ${runId}`,
+          direction: 'BOTH',
+          x: 160,
+          y: 160,
+        })
+        .expect(200);
+      expect(patchedIcon.body.direction).toBe('BOTH');
+      expect(patchedIcon.body.type).toBe('STAIRS');
     });
   });
 

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { MapObjectType, RouteNodeType } from '../../../generated/prisma/client';
+import { MapObjectType, RouteDirection, RouteNodeType } from '../../../generated/prisma/client';
 import { PublicFileAssetResponseDto } from '../../file-assets/dto/public-file-asset-response.dto';
 
 export class PublicFloorTextureDto {
@@ -172,6 +172,9 @@ export class PublicMapSceneRouteNodeDto {
 
   @ApiPropertyOptional({ nullable: true })
   code!: string | null;
+
+  @ApiProperty({ enum: RouteDirection })
+  direction!: RouteDirection;
 
   @ApiPropertyOptional({ nullable: true })
   name!: string | null;

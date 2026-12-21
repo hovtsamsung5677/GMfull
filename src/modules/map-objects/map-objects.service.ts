@@ -648,6 +648,7 @@ export class MapObjectsService {
       floorId: node.floorId,
       type: node.type,
       code: node.code,
+      direction: node.direction,
       name: node.name,
       x: node.x,
       y: node.y,

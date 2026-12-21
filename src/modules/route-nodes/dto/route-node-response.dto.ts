@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RouteNodeType } from '../../../generated/prisma/client';
+import { RouteDirection, RouteNodeType } from '../../../generated/prisma/client';
 
 class RouteNodeFloorResponseDto {
   @ApiProperty()
@@ -21,6 +21,9 @@ export class RouteNodeResponseDto {
 
   @ApiProperty({ enum: RouteNodeType })
   type!: RouteNodeType;
+
+  @ApiProperty({ enum: RouteDirection })
+  direction!: RouteDirection;
 
   @ApiPropertyOptional({ nullable: true })
   name!: string | null;
