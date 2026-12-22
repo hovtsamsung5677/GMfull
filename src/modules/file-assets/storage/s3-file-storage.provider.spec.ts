@@ -6,10 +6,23 @@ import { S3FileStorageProvider } from './s3-file-storage.provider';
 import { FileStorageProvider, StoreFileInput } from './file-storage.interface';
 
 jest.mock('@aws-sdk/client-s3', () => {
-  const send = jest.fn().mockResolvedValue({});
+  const send = jest.fn(async (command: unknown) => {
+    if (command && (command as { __headObject?: boolean }).__headObject) {
+      throw Object.assign(new Error('NotFound'), {
+        $metadata: { httpStatusCode: 404 },
+        name: 'NotFound',
+      });
+    }
+    return {};
+  });
+  class HeadObjectCommand {
+    public readonly __headObject = true;
+    constructor(public readonly input: unknown) {}
+  }
   return {
     S3Client: jest.fn().mockImplementation(() => ({ send })),
     PutObjectCommand: jest.fn().mockImplementation(args => args),
+    HeadObjectCommand,
     DeleteObjectCommand: jest.fn().mockImplementation(args => args),
   };
 });
@@ -83,7 +96,7 @@ describe('S3FileStorageProvider', () => {
     expect(uploadArgs.params.ContentLength).toBe(6);
 
     expect(stored.provider).toBe(FileStorageProvider.S3);
-    expect(stored.filename).toMatch(/^\d+-[a-z0-9]+\.gif$/);
+    expect(stored.filename).toBe('banner.gif');
     expect(stored.url).toBe(`https://cdn.test/${stored.filename}`);
     expect(stored.path).toBe(stored.filename);
     expect(stored.size).toBe(6);

@@ -47,10 +47,10 @@ const EXTENSION_CONTENT_TYPES: Record<string, string> = {
 };
 
 /**
- * Uploaded files are stored under a random name without an extension, so
- * `express.static` cannot infer a content type and falls back to
- * `application/octet-stream`, which browsers refuse to render in `<img>`.
- * Detect the real type from the leading bytes and report it to the client.
+ * Uploaded files are stored under a sanitized name derived from the original,
+ * with the server-validated extension. The extension is present, but the
+ * content type is still detected from the leading bytes as a defense in depth
+ * against client-controlled MIME/extension mismatches.
  */
 export function detectContentTypeFromFile(filePath: string): string {
   const extension = filePath.slice(filePath.lastIndexOf('.')).toLowerCase();

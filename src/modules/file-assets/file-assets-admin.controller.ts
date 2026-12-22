@@ -35,15 +35,12 @@ import { UpdateFileAssetDto } from './dto/update-file-asset.dto';
 import { FileAssetsService } from './file-assets.service';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { FileAssetKind } from '../../generated/prisma/client';
+import { repairFileNameEncoding } from './storage/file-name.util';
 import {
   FILE_STORAGE_PROVIDER,
   FileStorageProviderInstance,
 } from './storage/file-storage.interface';
-import {
-  MAX_UPLOAD_BYTES,
-  uploadExtensionForMime,
-  uploadFileFilter,
-} from './upload.constants';
+import { MAX_UPLOAD_BYTES, uploadExtensionForMime, uploadFileFilter } from './upload.constants';
 
 interface UploadedMulterFile {
   originalname: string;
@@ -123,8 +120,9 @@ export class FileAssetsAdminController {
       throw new BadRequestException('No file uploaded');
     }
 
+    const originalName = repairFileNameEncoding(file.originalname);
     const stored = this.storageProvider.store({
-      originalName: file.originalname,
+      originalName,
       buffer: file.buffer,
       mimeType: file.mimetype,
       size: file.size,
@@ -138,9 +136,9 @@ export class FileAssetsAdminController {
     return stored.then(storedFile =>
       this.fileAssetsService.create(
         {
-          filename: file.originalname,
+          filename: storedFile.filename,
           url: storedFile.url,
-          originalName: file.originalname,
+          originalName,
           mimeType: file.mimetype,
           size: file.size,
           path: storedFile.path,

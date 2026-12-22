@@ -47,11 +47,64 @@ describe('LocalFileStorageProvider', () => {
     const stored = await provider.store(input);
 
     expect(stored.provider).toBe(FileStorageProvider.LOCAL);
-    expect(stored.filename).toMatch(/^\d+-[a-z0-9]+\.jpg$/);
-    expect(stored.url).toBe(`/uploads/${stored.filename}`);
+    expect(stored.filename).toBe('photo.jpg');
+    expect(stored.url).toBe('/uploads/photo.jpg');
     expect(stored.path).toBe(stored.filename);
     expect(stored.size).toBe(5);
     expect(stored.mimeType).toBe('image/jpeg');
+    expect(existsSync(join(process.cwd(), dirName, stored.filename))).toBe(true);
+  });
+
+  it('preserves Cyrillic in the stored name and encodes the url', async () => {
+    const provider = makeProvider();
+    const stored = await provider.store({
+      originalName: 'Икно.jpg',
+      buffer: Buffer.from('x'),
+      mimeType: 'image/jpeg',
+      size: 1,
+      extension: '.jpg',
+    });
+
+    expect(stored.filename).toBe('Икно.jpg');
+    expect(stored.path).toBe('Икно.jpg');
+    expect(stored.url).toBe(`/uploads/${encodeURIComponent('Икно.jpg')}`);
+    expect(existsSync(join(process.cwd(), dirName, stored.filename))).toBe(true);
+  });
+
+  it('adds a numeric suffix when the original name already exists', async () => {
+    const provider = makeProvider();
+    const first = await provider.store({
+      originalName: 'icon.png',
+      buffer: Buffer.from('a'),
+      mimeType: 'image/png',
+      size: 1,
+      extension: '.png',
+    });
+    const second = await provider.store({
+      originalName: 'icon.png',
+      buffer: Buffer.from('b'),
+      mimeType: 'image/png',
+      size: 1,
+      extension: '.png',
+    });
+
+    expect(first.filename).toBe('icon.png');
+    expect(second.filename).toBe('icon-1.png');
+    expect(first.url).not.toBe(second.url);
+  });
+
+  it('drops directory parts from the original name', async () => {
+    const provider = makeProvider();
+    const stored = await provider.store({
+      originalName: '../../../etc/passwd',
+      buffer: Buffer.from('x'),
+      mimeType: 'image/png',
+      size: 1,
+      extension: '.png',
+    });
+
+    expect(stored.filename).toBe('passwd.png');
+    expect(stored.filename).not.toMatch(/[/\\]/);
     expect(existsSync(join(process.cwd(), dirName, stored.filename))).toBe(true);
   });
 

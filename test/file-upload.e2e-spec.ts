@@ -107,7 +107,7 @@ describe("File asset upload (e2e)", () => {
 
     try {
       expect(res.body.path).toMatch(/\.png$/);
-      expect(res.body.url).toMatch(/\/uploads\/\d+-[a-z0-9]+\.png$/);
+      expect(res.body.url).toMatch(/\/uploads\/[^/]+\.png$/);
       expect(res.body.path).not.toContain("evil.html");
     } finally {
       await ctx.prisma.fileAsset.deleteMany({ where: { id: res.body.id } });
@@ -141,6 +141,29 @@ describe("File asset upload (e2e)", () => {
     if (storedPath) {
       const diskFile = join(process.cwd(), "public", "uploads", storedPath);
       expect(existsSync(diskFile)).toBe(true);
+    }
+  });
+
+  it("preserves a Cyrillic original name in the stored file", async () => {
+    const cyrillicName = "Икно.jpg";
+    const res = await request(ctx.app.getHttpServer())
+      .post("/api/admin/file-assets/upload")
+      .set("Authorization", `Bearer ${ctx.session.accessToken}`)
+      .field("kind", "IMAGE")
+      .attach("file", Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), {
+        filename: cyrillicName,
+        contentType: "image/jpeg",
+      })
+      .expect(201);
+
+    try {
+      expect(res.body.filename).toBe(cyrillicName);
+      expect(res.body.path).toBe(cyrillicName);
+      expect(res.body.url).toBe(`/uploads/${encodeURIComponent(cyrillicName)}`);
+    } finally {
+      await ctx.prisma.fileAsset.deleteMany({ where: { id: res.body.id } });
+      const diskFile = join(process.cwd(), "public", "uploads", res.body.path);
+      if (existsSync(diskFile)) unlinkSync(diskFile);
     }
   });
 

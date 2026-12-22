@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
+import { composeFileName, normalizeExtension, sanitizeFileNameBase } from './file-name.util';
 import {
   FileStorageProvider,
   FileStorageProviderInstance,
@@ -23,18 +24,33 @@ export class LocalFileStorageProvider implements FileStorageProviderInstance {
   }
 
   async store(input: StoreFileInput): Promise<StoredFile> {
-    const safeName = this.sanitize(input.originalName);
-    const extension = input.extension ?? this.ext(safeName);
-    const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}${extension}`;
-    const fullPath = join(this.uploadsDir, filename);
-    writeFileSync(fullPath, input.buffer);
+    const extension = normalizeExtension(input.extension, input.originalName);
+    const base = sanitizeFileNameBase(input.originalName);
+    let suffix = 0;
+    let filename = composeFileName(base, extension, suffix);
+    let fullPath = join(this.uploadsDir, filename);
 
-    const base = this.configService.get<string>('UPLOADS_PATH_PREFIX');
-    const urlPrefix = base ?? '/uploads';
+    while (true) {
+      try {
+        writeFileSync(fullPath, input.buffer, { flag: 'wx' });
+        break;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+        suffix += 1;
+        if (suffix > 1000) {
+          throw new InternalServerErrorException('Could not allocate a unique file name');
+        }
+        filename = composeFileName(base, extension, suffix);
+        fullPath = join(this.uploadsDir, filename);
+      }
+    }
+
+    const configuredPrefix = this.configService.get<string>('UPLOADS_PATH_PREFIX');
+    const urlPrefix = configuredPrefix ?? '/uploads';
 
     return {
       filename,
-      url: `${urlPrefix}/${filename}`,
+      url: `${urlPrefix}/${encodeURIComponent(filename)}`,
       path: filename,
       size: input.size,
       mimeType: input.mimeType,
@@ -55,21 +71,5 @@ export class LocalFileStorageProvider implements FileStorageProviderInstance {
         `Failed to delete local file ${stored.filename}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-  }
-
-  private sanitize(original: string): string {
-    return original
-      .replace(/[^a-zA-Z0-9._-]/g, '_')
-      .slice(-128)
-      .toLowerCase();
-  }
-
-  private ext(sanitized: string): string {
-    const lastDot = sanitized.lastIndexOf('.');
-    if (lastDot <= 0) {
-      return '';
-    }
-
-    return sanitized.slice(lastDot);
   }
 }

@@ -1,7 +1,8 @@
 import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Upload } from '@aws-sdk/lib-storage';
-import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { composeFileName, normalizeExtension, sanitizeFileNameBase } from './file-name.util';
 import {
   FileStorageProvider,
   FileStorageProviderInstance,
@@ -39,8 +40,7 @@ export class S3FileStorageProvider implements FileStorageProviderInstance {
   }
 
   async store(input: StoreFileInput): Promise<StoredFile> {
-    const filename = this.buildFilename(input.originalName, input.extension);
-    const key = `${filename}`;
+    const key = await this.buildKey(input.originalName, input.extension);
 
     const parallel = Math.max(
       1,
@@ -70,10 +70,8 @@ export class S3FileStorageProvider implements FileStorageProviderInstance {
     }
 
     return {
-      filename,
-      url: this.config.urlPrefix
-        ? `${this.config.urlPrefix}/${key}`
-        : `https://${this.config.bucket}.s3.${this.config.region}.amazonaws.com/${key}`,
+      filename: key,
+      url: this.buildUrl(key),
       path: key,
       size: input.size,
       mimeType: input.mimeType,
@@ -119,17 +117,39 @@ export class S3FileStorageProvider implements FileStorageProviderInstance {
     };
   }
 
-  private buildFilename(original: string, extension?: string): string {
-    const ext = extension ?? this.ext(original);
-    return `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
-  }
+  private async buildKey(original: string, extension?: string): Promise<string> {
+    const ext = normalizeExtension(extension, original);
+    const base = sanitizeFileNameBase(original);
 
-  private ext(original: string): string {
-    const lastDot = original.lastIndexOf('.');
-    if (lastDot <= 0) {
-      return '';
+    for (let suffix = 0; suffix < 1000; suffix += 1) {
+      const candidate = composeFileName(base, ext, suffix);
+      try {
+        await this.client.send(
+          new HeadObjectCommand({ Bucket: this.config.bucket, Key: candidate }),
+        );
+        // Object exists, try the next suffix.
+      } catch (error) {
+        if (this.isNotFound(error)) return candidate;
+        throw error;
+      }
     }
 
-    return original.slice(lastDot).toLowerCase();
+    throw new InternalServerErrorException('Could not allocate a unique S3 object key');
+  }
+
+  private isNotFound(error: unknown): boolean {
+    const candidate = error as { $metadata?: { httpStatusCode?: number }; name?: string };
+    return (
+      candidate?.$metadata?.httpStatusCode === 404 ||
+      candidate?.name === 'NotFound' ||
+      candidate?.name === 'NoSuchKey'
+    );
+  }
+
+  private buildUrl(key: string): string {
+    const encodedKey = encodeURIComponent(key);
+    return this.config.urlPrefix
+      ? `${this.config.urlPrefix}/${encodedKey}`
+      : `https://${this.config.bucket}.s3.${this.config.region}.amazonaws.com/${encodedKey}`;
   }
 }
