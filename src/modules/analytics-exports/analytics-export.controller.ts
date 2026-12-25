@@ -18,6 +18,7 @@ import {
 import {
   AnalyticsExportFormat,
   AnalyticsExportNavigationQueryDto,
+  AnalyticsExportNavigationReportsQueryDto,
   AnalyticsExportAdsBreakdownQueryDto,
   ExportFormat,
 } from './dto/analytics-export-query.dto';
@@ -184,9 +185,9 @@ export class AnalyticsExportController {
     description:
       'Exports the search queries report to CSV or XLSX. Accepts noResults and limit filters.',
   })
-  @ApiQuery({ type: AnalyticsExportNavigationQueryDto })
+  @ApiQuery({ type: AnalyticsExportNavigationReportsQueryDto })
   async exportSearchQueries(
-    @Query() query: AnalyticsExportNavigationQueryDto,
+    @Query() query: AnalyticsExportNavigationReportsQueryDto,
     @Res() res: Response,
   ): Promise<void> {
     const report = await this.navigationAnalytics.getSearchQueries(query);

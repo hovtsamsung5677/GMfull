@@ -1,7 +1,10 @@
 import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEnum, IsIn, IsOptional, IsString } from 'class-validator';
-import { NavigationAnalyticsQueryDto } from '../../analytics/dto/navigation-analytics-query.dto';
+import {
+  NavigationAnalyticsQueryDto,
+  NavigationAnalyticsReportsQueryDto,
+} from '../../analytics/dto/navigation-analytics-query.dto';
 import {
   AdAnalyticsQueryDto,
   AdAnalyticsGroupBy,
@@ -32,6 +35,21 @@ export class AnalyticsExportNavigationQueryDto extends NavigationAnalyticsQueryD
     enum: AnalyticsExportFormat,
     description: 'Output format. Defaults to csv.',
     default: AnalyticsExportFormat.CSV,
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.toLowerCase() : value,
+  )
+  @IsOptional()
+  @IsEnum(AnalyticsExportFormat)
+  format?: AnalyticsExportFormat;
+}
+
+export class AnalyticsExportNavigationReportsQueryDto extends NavigationAnalyticsReportsQueryDto {
+  @ApiPropertyOptional({
+    enum: AnalyticsExportFormat,
+    description: 'Output format. Defaults to csv.',
+    default: AnalyticsExportFormat.CSV,
+    example: AnalyticsExportFormat.XLSX,
   })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.toLowerCase() : value,
