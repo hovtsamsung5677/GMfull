@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
+import { SystemSettingsModule } from '../system-settings/system-settings.module';
 import { FloorsAdminController } from './floors-admin.controller';
 import { FloorsPublicController } from './floors-public.controller';
 import {
@@ -9,7 +10,7 @@ import {
 import { FloorsService } from './floors.service';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, SystemSettingsModule],
   controllers: [
     FloorsPublicController,
     FloorsAdminController,

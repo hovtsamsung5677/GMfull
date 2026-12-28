@@ -6,7 +6,14 @@ import { IsIn, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } fr
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import {
+  ESCALATOR_SCHEDULE_KEY,
+  isEscalatorReversedOn,
+  normalizeEscalatorSchedule,
+  resolveEscalatorDirection,
+} from '../../common/utils/escalator-schedule.util';
 import { PrismaService } from '../../database/prisma.service';
+import { SystemSettingsService } from '../system-settings/system-settings.service';
 
 const infrastructureTypes = ['ELEVATOR', 'STAIRS', 'ESCALATOR', 'TOILET'] as const;
 const routeDirections = ['UP', 'DOWN', 'BOTH'] as const;
@@ -43,11 +50,14 @@ class SaveInfrastructureIconDto {
 
 @Controller('public/floors/:floorNumber/infrastructure-icons')
 export class InfrastructureIconsPublicController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SystemSettingsService,
+  ) {}
 
   @Get()
-  list(@Param('floorNumber', ParseIntPipe) floorNumber: number) {
-    return this.prisma.floorIcon.findMany({
+  async list(@Param('floorNumber', ParseIntPipe) floorNumber: number) {
+    const icons = await this.prisma.floorIcon.findMany({
       where: {
         floor: { number: floorNumber, isActive: true },
         isActive: true,
@@ -56,6 +66,17 @@ export class InfrastructureIconsPublicController {
       select: iconFields,
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
     });
+
+    const stored = await this.settings.getJson<unknown>(ESCALATOR_SCHEDULE_KEY);
+    const schedule = normalizeEscalatorSchedule(stored);
+    const reversed = isEscalatorReversedOn(new Date(), schedule);
+    if (!reversed) return icons;
+
+    return icons.map(icon =>
+      icon.type === 'ESCALATOR'
+        ? { ...icon, direction: resolveEscalatorDirection(icon.direction, true) }
+        : icon,
+    );
   }
 }
 

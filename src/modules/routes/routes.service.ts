@@ -1,6 +1,13 @@
 ﻿import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, RouteNodeType } from '../../generated/prisma/client';
 import { isEvacuationStairNode } from '../../common/utils/evacuation.util';
+import {
+  ESCALATOR_SCHEDULE_KEY,
+  isEscalatorReversedOn,
+  normalizeEscalatorSchedule,
+  resolveEscalatorDirection,
+  type EscalatorSchedule,
+} from '../../common/utils/escalator-schedule.util';
 import { isPrimaryStoreRelation } from '../../common/utils/store-primary.util';
 import { PrismaService } from '../../database/prisma.service';
 import { AnalyticsService } from '../analytics/analytics.service';
@@ -216,7 +223,7 @@ export class RoutesService {
       throw new NotFoundException('Route not found for selected floor');
     }
 
-    const verticalEdges = this.buildVerticalEdges(nodes);
+    const verticalEdges = this.buildVerticalEdges(nodes, await this.loadEscalatorSchedule());
     const allEdges = activeEdges.concat(verticalEdges);
 
     console.log('[routes] build vertical edges', {
@@ -487,7 +494,9 @@ export class RoutesService {
 
     const nodeById = new Map(nodes.map(node => [node.id, node]));
     const activeEdges = edges.filter(edge => !this.isBlockedEdge(edge));
-    const verticalEdges = floorId ? [] : this.buildVerticalEdges(nodes);
+    const verticalEdges = floorId
+      ? []
+      : this.buildVerticalEdges(nodes, await this.loadEscalatorSchedule());
     const allEdges = activeEdges.concat(verticalEdges);
     const edgeById = new Map(allEdges.map(edge => [edge.id, edge]));
 
@@ -652,18 +661,34 @@ export class RoutesService {
     return store?.floorId ?? undefined;
   }
 
-  private buildVerticalEdges(nodes: RouteNodeWithFloor[]): RouteEdgeWithRelations[] {
+  private async loadEscalatorSchedule(): Promise<EscalatorSchedule> {
+    const setting = await this.prisma.systemSetting.findUnique({
+      where: { key: ESCALATOR_SCHEDULE_KEY },
+      select: { value: true },
+    });
+    return normalizeEscalatorSchedule(setting?.value);
+  }
+
+  private buildVerticalEdges(
+    nodes: RouteNodeWithFloor[],
+    escalatorSchedule: EscalatorSchedule = { reverseDays: [] },
+  ): RouteEdgeWithRelations[] {
     const NORMAL_VERTICAL_TYPES = new Set(['ELEVATOR', 'ESCALATOR', 'STAIRS']);
     const VERTICAL_BASE_COST = 500;
     const vertical: RouteEdgeWithRelations[] = [];
     const seenPairs = new Set<string>();
+    const escalatorsReversed = isEscalatorReversedOn(new Date(), escalatorSchedule);
 
     const allowsDirection = (from: RouteNodeWithFloor, to: RouteNodeWithFloor) => {
       if (from.type !== 'STAIRS' && from.type !== 'ESCALATOR') return true;
       const fromFloor = from.floor?.number ?? 0;
       const toFloor = to.floor?.number ?? 0;
-      if (toFloor > fromFloor) return from.direction !== 'DOWN';
-      if (toFloor < fromFloor) return from.direction !== 'UP';
+      const direction =
+        from.type === 'ESCALATOR'
+          ? resolveEscalatorDirection(from.direction, escalatorsReversed)
+          : from.direction;
+      if (toFloor > fromFloor) return direction !== 'DOWN';
+      if (toFloor < fromFloor) return direction !== 'UP';
       return true;
     };
 

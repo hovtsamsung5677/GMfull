@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { UsersService } from './users.service';
@@ -15,6 +15,7 @@ describe('UsersService', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      count: jest.fn(),
     },
     role: {
       findUnique: jest.fn(),
@@ -209,6 +210,78 @@ describe('UsersService', () => {
       include: { role: true },
     });
     expect(result.id).toBe('u1');
+  });
+
+
+  it('prevents deleting your own account', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'u1',
+      roleId: 'r-super',
+      isActive: true,
+      role: { name: 'SUPER_ADMIN' },
+    });
+
+    await expect(service.remove('u1', 'u1')).rejects.toThrow(BadRequestException);
+    expect(prisma.user.delete).not.toHaveBeenCalled();
+  });
+
+  it('prevents deleting the last active super administrator', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'u1',
+      roleId: 'r-super',
+      isActive: true,
+      role: { name: 'SUPER_ADMIN' },
+    });
+    prisma.user.count.mockResolvedValue(0);
+
+    await expect(service.remove('u1', 'other-admin')).rejects.toThrow(BadRequestException);
+    expect(prisma.user.delete).not.toHaveBeenCalled();
+  });
+
+  it('allows deleting a super administrator when another active one exists', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'u1',
+      roleId: 'r-super',
+      isActive: true,
+      role: { name: 'SUPER_ADMIN' },
+    });
+    prisma.user.count.mockResolvedValue(1);
+    prisma.user.delete.mockResolvedValue({ ...user, role: { ...role, name: 'SUPER_ADMIN' } });
+
+    const result = await service.remove('u1', 'other-admin');
+
+    expect(result.id).toBe('u1');
+    expect(prisma.user.delete).toHaveBeenCalled();
+  });
+
+  it('prevents deactivating or demoting your own account', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'u1',
+      roleId: 'r-super',
+      isActive: true,
+      role: { name: 'SUPER_ADMIN' },
+    });
+
+    await expect(service.update('u1', { isActive: false }, 'u1')).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('prevents deactivating or demoting the last active super administrator', async () => {
+    prisma.role.findUnique.mockResolvedValue({ id: 'r-mall', name: 'MALL_ADMIN' });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'u1',
+      roleId: 'r-super',
+      isActive: true,
+      role: { name: 'SUPER_ADMIN' },
+    });
+    prisma.user.count.mockResolvedValue(0);
+
+    await expect(service.update('u1', { roleId: 'r-mall' }, 'other-admin')).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
   it('looks up users by email case-insensitively', async () => {

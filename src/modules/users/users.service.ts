@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import * as bcrypt from 'bcrypt';
 import { AuthenticatedUser, SUPER_ADMIN_ROLE } from '../../common/types/authenticated-user.type';
@@ -65,15 +65,42 @@ export class UsersService {
     }
   }
 
-  async update(id: string, dto: UpdateUserDto): Promise<UserResponseDto> {
+  async update(id: string, dto: UpdateUserDto, actorId?: string): Promise<UserResponseDto> {
     const existing = await this.ensureUserExists(id);
 
-    if (dto.roleId) {
-      await this.ensureRoleExists(dto.roleId);
-    }
+    const nextRole = dto.roleId ? await this.ensureRoleExists(dto.roleId) : undefined;
 
     const passwordHash = dto.password ? await bcrypt.hash(dto.password, 10) : undefined;
     const roleChanged = dto.roleId !== undefined && dto.roleId !== existing.roleId;
+    const deactivating = dto.isActive === false;
+    const demotingSuperAdmin =
+      existing.role?.name === SUPER_ADMIN_ROLE &&
+      roleChanged &&
+      nextRole?.name !== SUPER_ADMIN_ROLE;
+
+    if (actorId && id === actorId && (deactivating || demotingSuperAdmin)) {
+      throw new BadRequestException('You cannot deactivate or demote your own account');
+    }
+
+    if (
+      existing.role?.name === SUPER_ADMIN_ROLE &&
+      existing.isActive &&
+      (deactivating || demotingSuperAdmin)
+    ) {
+      const remainingSuperAdmins = await this.prisma.user.count({
+        where: {
+          roleId: existing.roleId,
+          isActive: true,
+          id: { not: id },
+        },
+      });
+      if (remainingSuperAdmins === 0) {
+        throw new BadRequestException(
+          'Cannot deactivate or demote the last active super administrator',
+        );
+      }
+    }
+
     const shouldRevokeSessions =
       dto.password !== undefined || dto.isActive === false || roleChanged;
 
@@ -104,8 +131,25 @@ export class UsersService {
     }
   }
 
-  async remove(id: string): Promise<UserResponseDto> {
-    await this.ensureUserExists(id);
+  async remove(id: string, actorId?: string): Promise<UserResponseDto> {
+    const existing = await this.ensureUserExists(id);
+
+    if (actorId && id === actorId) {
+      throw new BadRequestException('You cannot delete your own account');
+    }
+
+    if (existing.role?.name === SUPER_ADMIN_ROLE && existing.isActive) {
+      const remainingSuperAdmins = await this.prisma.user.count({
+        where: {
+          roleId: existing.roleId,
+          isActive: true,
+          id: { not: id },
+        },
+      });
+      if (remainingSuperAdmins === 0) {
+        throw new BadRequestException('Cannot remove the last active super administrator');
+      }
+    }
 
     const user = await this.prisma.user.delete({
       where: { id },
@@ -164,10 +208,20 @@ export class UsersService {
     };
   }
 
-  private async ensureUserExists(id: string): Promise<{ id: string; roleId?: string }> {
+  private async ensureUserExists(id: string): Promise<{
+    id: string;
+    roleId?: string;
+    isActive?: boolean;
+    role?: { name: string };
+  }> {
     const user = await this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, roleId: true },
+      select: {
+        id: true,
+        roleId: true,
+        isActive: true,
+        role: { select: { name: true } },
+      },
     });
 
     if (!user) {
@@ -177,15 +231,17 @@ export class UsersService {
     return user;
   }
 
-  private async ensureRoleExists(roleId: string): Promise<void> {
+  private async ensureRoleExists(roleId: string): Promise<{ id: string; name: string }> {
     const role = await this.prisma.role.findUnique({
       where: { id: roleId },
-      select: { id: true },
+      select: { id: true, name: true },
     });
 
     if (!role) {
       throw new NotFoundException('Role not found');
     }
+
+    return role;
   }
 
   private handlePrismaError(error: unknown): never {

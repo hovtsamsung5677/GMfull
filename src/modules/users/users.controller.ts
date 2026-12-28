@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -36,13 +37,20 @@ export class UsersController {
 
   @Patch(':id')
   @ApiOkResponse({ type: UserResponseDto })
-  update(@Param('id') id: string, @Body() dto: UpdateUserDto): Promise<UserResponseDto> {
-    return this.usersService.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateUserDto,
+    @CurrentUser('id') actorId: string,
+  ): Promise<UserResponseDto> {
+    return this.usersService.update(id, dto, actorId);
   }
 
   @Delete(':id')
   @ApiOkResponse({ type: UserResponseDto })
-  remove(@Param('id') id: string): Promise<UserResponseDto> {
-    return this.usersService.remove(id);
+  remove(
+    @Param('id') id: string,
+    @CurrentUser('id') actorId: string,
+  ): Promise<UserResponseDto> {
+    return this.usersService.remove(id, actorId);
   }
 }

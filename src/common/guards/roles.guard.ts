@@ -13,8 +13,10 @@ export class RolesGuard implements CanActivate {
       context.getClass(),
     ]);
 
+    // Fail closed: a route protected by RolesGuard without explicit @Roles()
+    // metadata must not become accessible to every authenticated user.
     if (!requiredRoles?.length) {
-      return true;
+      return false;
     }
 
     const request = context.switchToHttp().getRequest<{ user?: AuthenticatedUser }>();

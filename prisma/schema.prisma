@@ -533,6 +533,30 @@ model RefreshToken {
   @@index([revokedAt])
 }
 
+model AuditLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  actorId    String?
+  actorEmail String?
+  actorRole  String?
+  action     String
+  entityType String?
+  entityId   String?
+  method     String
+  path       String
+  statusCode Int?
+  success    Boolean  @default(true)
+  ip         String?
+  userAgent  String?
+  summary    String?
+  metadata   Json?
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@index([action])
+  @@index([entityType, entityId])
+}
+
 model SystemSetting {
   id          String   @id @default(cuid())
   key         String   @unique

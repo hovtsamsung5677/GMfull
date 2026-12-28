@@ -9,7 +9,9 @@ import { AdCreativesModule } from './modules/ad-creatives/ad-creatives.module';
 import { AdSlotsModule } from './modules/ad-slots/ad-slots.module';
 import { AnalyticsExportsModule } from './modules/analytics-exports/analytics-exports.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BackupsModule } from './modules/backups/backups.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { FileAssetsModule } from './modules/file-assets/file-assets.module';
 import { FloorsModule } from './modules/floors/floors.module';
@@ -71,6 +73,8 @@ import { UsersModule } from './modules/users/users.module';
     AnalyticsModule,
     AnalyticsExportsModule,
     SystemSettingsModule,
+    BackupsModule,
+    AuditModule,
     RouteMaintenanceModule,
   ],
   providers: [
