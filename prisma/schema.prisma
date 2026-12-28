@@ -794,4 +794,6 @@ enum FloorIconType {
   STAIRS
   ESCALATOR
   TOILET
+  ADMINISTRATOR
+  SECURITY
 }
