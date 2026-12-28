@@ -47,8 +47,8 @@ describe('LocalFileStorageProvider', () => {
     const stored = await provider.store(input);
 
     expect(stored.provider).toBe(FileStorageProvider.LOCAL);
-    expect(stored.filename).toBe('photo.jpg');
-    expect(stored.url).toBe('/uploads/photo.jpg');
+    expect(stored.filename).toMatch(/^photo-[a-z0-9]+-[a-f0-9]{8}\.jpg$/);
+    expect(stored.url).toBe(`/uploads/${stored.filename}`);
     expect(stored.path).toBe(stored.filename);
     expect(stored.size).toBe(5);
     expect(stored.mimeType).toBe('image/jpeg');
@@ -65,13 +65,13 @@ describe('LocalFileStorageProvider', () => {
       extension: '.jpg',
     });
 
-    expect(stored.filename).toBe('Икно.jpg');
-    expect(stored.path).toBe('Икно.jpg');
-    expect(stored.url).toBe(`/uploads/${encodeURIComponent('Икно.jpg')}`);
+    expect(stored.filename).toMatch(/^Икно-[a-z0-9]+-[a-f0-9]{8}\.jpg$/);
+    expect(stored.path).toBe(stored.filename);
+    expect(stored.url).toBe(`/uploads/${encodeURIComponent(stored.filename)}`);
     expect(existsSync(join(process.cwd(), dirName, stored.filename))).toBe(true);
   });
 
-  it('adds a numeric suffix when the original name already exists', async () => {
+  it('gives files with the same original name distinct unique names', async () => {
     const provider = makeProvider();
     const first = await provider.store({
       originalName: 'icon.png',
@@ -88,8 +88,9 @@ describe('LocalFileStorageProvider', () => {
       extension: '.png',
     });
 
-    expect(first.filename).toBe('icon.png');
-    expect(second.filename).toBe('icon-1.png');
+    expect(first.filename).toMatch(/^icon-[a-z0-9]+-[a-f0-9]{8}\.png$/);
+    expect(second.filename).toMatch(/^icon-[a-z0-9]+-[a-f0-9]{8}\.png$/);
+    expect(first.filename).not.toBe(second.filename);
     expect(first.url).not.toBe(second.url);
   });
 
@@ -103,7 +104,7 @@ describe('LocalFileStorageProvider', () => {
       extension: '.png',
     });
 
-    expect(stored.filename).toBe('passwd.png');
+    expect(stored.filename).toMatch(/^passwd-[a-z0-9]+-[a-f0-9]{8}\.png$/);
     expect(stored.filename).not.toMatch(/[/\\]/);
     expect(existsSync(join(process.cwd(), dirName, stored.filename))).toBe(true);
   });

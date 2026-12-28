@@ -1,8 +1,9 @@
 import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomBytes } from 'crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { composeFileName, normalizeExtension, sanitizeFileNameBase } from './file-name.util';
+import { composeUniqueFileName, normalizeExtension, sanitizeFileNameBase } from './file-name.util';
 import {
   FileStorageProvider,
   FileStorageProviderInstance,
@@ -26,22 +27,21 @@ export class LocalFileStorageProvider implements FileStorageProviderInstance {
   async store(input: StoreFileInput): Promise<StoredFile> {
     const extension = normalizeExtension(input.extension, input.originalName);
     const base = sanitizeFileNameBase(input.originalName);
-    let suffix = 0;
-    let filename = composeFileName(base, extension, suffix);
-    let fullPath = join(this.uploadsDir, filename);
+    let filename = '';
+    let fullPath = '';
 
-    while (true) {
+    for (let attempt = 0; attempt <= 1000; attempt += 1) {
+      const token = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
+      filename = composeUniqueFileName(base, extension, token);
+      fullPath = join(this.uploadsDir, filename);
       try {
         writeFileSync(fullPath, input.buffer, { flag: 'wx' });
         break;
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-        suffix += 1;
-        if (suffix > 1000) {
+        if (attempt === 1000) {
           throw new InternalServerErrorException('Could not allocate a unique file name');
         }
-        filename = composeFileName(base, extension, suffix);
-        fullPath = join(this.uploadsDir, filename);
       }
     }
 

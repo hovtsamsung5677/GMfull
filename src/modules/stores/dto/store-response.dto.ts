@@ -17,6 +17,9 @@ class StoreCategoryResponseDto {
 
   @ApiProperty()
   slug!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  icon!: string | null;
 }
 
 class StoreFloorResponseDto {

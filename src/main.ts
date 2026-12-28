@@ -8,6 +8,7 @@ import { ConfiguredSocketIoAdapter } from './common/adapters/socket-io.adapter';
 import { parseCorsOrigins } from './config/configuration';
 import { validationExceptionFactory } from './common/validation/validation-error.factory';
 import * as express from 'express';
+import type { NextFunction, Request, Response } from 'express';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -38,12 +39,30 @@ async function bootstrap() {
   );
   app.useWebSocketAdapter(new ConfiguredSocketIoAdapter(app, corsOrigins));
 
+  // Публичные JSON-ответы отдаём только после ревалидации по ETag.
+  // Express уже добавляет слабый ETag, поэтому неизменённые данные возвращаются
+  // как 304 без тела, а любые правки из админки приходят со следующим опросом
+  // (раз в 5 секунд), без риска застрять в эвристическом кеше браузера.
+  app.use('/api/public', (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+    next();
+  });
+
   app.use(
     express.static('public', {
-      setHeaders: res => {
+      setHeaders: (res, filePath) => {
         // Uploaded files must never be interpreted as active HTML/JS.
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+        // Каждая загрузка получает уникальное имя со случайным токеном и
+        // никогда не переиспользуется, поэтому файлы можно кешировать в
+        // браузере навсегда. Это убирает повторные запросы логотипов и иконок
+        // при каждом открытии карты.
+        if (/[/\\]uploads[/\\]/.test(filePath)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
       },
     }),
   );

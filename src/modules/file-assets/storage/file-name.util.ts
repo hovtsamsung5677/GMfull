@@ -62,3 +62,16 @@ export function composeFileName(base: string, extension: string, suffix = 0): st
   const trimmed = base.slice(0, maxBaseLength) || 'file';
   return `${trimmed}${suffixPart}${extension}`;
 }
+
+/**
+ * Имя загруженного файла всегда содержит уникальный токен. Такой URL можно
+ * безопасно отдавать с Cache-Control: immutable: даже после удаления файла
+ * новая загрузка с тем же исходным именем получит другой адрес и не попадёт
+ * в уже закешированную браузером копию.
+ */
+export function composeUniqueFileName(base: string, extension: string, token: string): string {
+  const suffixPart = `-${token}`;
+  const maxBaseLength = Math.max(1, MAX_FILENAME_LENGTH - extension.length - suffixPart.length);
+  const trimmed = base.slice(0, maxBaseLength) || 'file';
+  return `${trimmed}${suffixPart}${extension}`;
+}

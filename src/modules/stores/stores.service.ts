@@ -32,6 +32,7 @@ const storeInclude = {
       id: true,
       name: true,
       slug: true,
+      icon: true,
     },
   },
   floor: {

@@ -1,5 +1,6 @@
 import {
   composeFileName,
+  composeUniqueFileName,
   normalizeExtension,
   repairFileNameEncoding,
   sanitizeFileNameBase,
@@ -36,5 +37,17 @@ describe('file name helpers', () => {
   it('composes names with suffixes', () => {
     expect(composeFileName('icon', '.png', 0)).toBe('icon.png');
     expect(composeFileName('icon', '.png', 1)).toBe('icon-1.png');
+  });
+
+  it('composes unique names with a token suffix', () => {
+    const name = composeUniqueFileName('icon', '.png', 'abc123-0123abcd');
+    expect(name).toBe('icon-abc123-0123abcd.png');
+    expect(name.length).toBeLessThanOrEqual(120);
+  });
+
+  it('truncates long base names before adding a unique token', () => {
+    const name = composeUniqueFileName('a'.repeat(200), '.png', 'abc123-0123abcd');
+    expect(name.length).toBe(120);
+    expect(name).toMatch(/-abc123-0123abcd\.png$/);
   });
 });
