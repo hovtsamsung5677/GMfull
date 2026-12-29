@@ -165,7 +165,8 @@ export class NavigationAnalyticsService {
     `;
 
     const buckets = new Map<string, NavigationAnalyticsDailyItemResponseDto>();
-    for (let cursor = new Date(period.from); cursor < period.to;) {
+    const firstDay = new Date(toReportDateKey(period.from) + "T00:00:00+03:00");
+    for (let cursor = firstDay; cursor < period.to;) {
       const key = toReportDateKey(cursor);
       buckets.set(key, emptyDailyItem(key));
       cursor = new Date(cursor.getTime() + DAY_MS);
@@ -330,7 +331,10 @@ export class NavigationAnalyticsService {
     const entityFilters = this.sqlEntityFilters(query);
     const limit = query.limit ?? 100;
 
+    const noResults = query.noResults === undefined ? Prisma.empty : Prisma.sql
+      `WHERE ("zeroCount" = "count") = ${query.noResults}`;
     const rows = await this.prisma.$queryRaw<SearchQueryAggregateRow[]>`
+      SELECT * FROM (
       SELECT "query" AS "query",
              COUNT(*)::int AS "count",
        COUNT(*) FILTER (
@@ -345,6 +349,8 @@ export class NavigationAnalyticsService {
         ${entityFilters}
         ${periodFilter}
       GROUP BY "query"
+      ) AS totals
+      ${noResults}
       ORDER BY "count" DESC, "query" ASC
       LIMIT ${limit}
     `;
@@ -360,15 +366,11 @@ export class NavigationAnalyticsService {
       };
     });
 
-    const filtered = items.filter(
-      item => query.noResults === undefined || item.noResults === query.noResults,
-    );
-
     return {
       from: period.from?.toISOString() ?? null,
       to: period.to?.toISOString() ?? null,
       noResultsFilter: query.noResults ?? null,
-      items: filtered,
+      items,
     };
   }
 
@@ -390,7 +392,7 @@ export class NavigationAnalyticsService {
       };
     }
 
-    const routesFromCardSessions = await this.countRoutesBuiltFromCardSessions(baseWhere);
+    const routesFromCardSessions = await this.countRoutesBuiltFromCardSessions(query, period);
 
     return {
       from: period.from?.toISOString() ?? null,
@@ -425,24 +427,26 @@ export class NavigationAnalyticsService {
   }
 
   private async countRoutesBuiltFromCardSessions(
-    baseWhere: Prisma.AnalyticsEventWhereInput,
+    query: NavigationAnalyticsReportsQueryDto,
+    period: ResolvedPeriod,
   ): Promise<number> {
-    const periodWhere = this.extractPeriodWhere(baseWhere);
-    const periodFilter = this.sqlPeriodFilter(periodWhere.gte, periodWhere.lt);
+    const periodFilter = this.sqlPeriodFilter(period.from, period.to);
+    const entityFilters = this.sqlEntityFilters(query);
 
     const rows = await this.prisma.$queryRaw<CardSessionCountRow[]>`
       WITH card_sessions AS (
-        SELECT DISTINCT "sessionId"
+        SELECT "sessionId", MIN("createdAt") AS first_view
         FROM "AnalyticsEvent"
         WHERE "type" = 'STORE_CARD_VIEWED'
           AND "sessionId" IS NOT NULL
-          ${periodFilter}
+          ${periodFilter} ${entityFilters}
+        GROUP BY "sessionId"
       )
       SELECT COUNT(*)::int AS "count"
       FROM "AnalyticsEvent"
       WHERE "type" = 'ROUTE_BUILT'
-        AND "sessionId" IN (SELECT "sessionId" FROM card_sessions)
-        ${periodFilter}
+        AND EXISTS (SELECT 1 FROM card_sessions c WHERE c."sessionId" = "AnalyticsEvent"."sessionId" AND c.first_view <= "AnalyticsEvent"."createdAt")
+        ${periodFilter} ${entityFilters}
     `;
 
     return Number(rows[0]?.count ?? 0);
@@ -463,17 +467,6 @@ export class NavigationAnalyticsService {
     }
 
     return Prisma.sql`AND ${Prisma.join(parts, ' AND ')}`;
-  }
-
-  private extractPeriodWhere(where: Prisma.AnalyticsEventWhereInput): {
-    gte: Date | null;
-    lt: Date | null;
-  } {
-    const createdAt = where.createdAt as { gte?: Date; lt?: Date } | undefined;
-    return {
-      gte: createdAt?.gte ?? null,
-      lt: createdAt?.lt ?? null,
-    };
   }
 
   private buildEntityQuery(

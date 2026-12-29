@@ -166,7 +166,7 @@ export class StoresService {
     const stores = await this.prisma.store.findMany({
       where: this.buildWhere(query, true),
       include: storeInclude,
-      orderBy: [{ name: 'asc' }],
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
       ...this.getPagination(query),
     });
 
@@ -202,7 +202,7 @@ export class StoresService {
     const stores = await this.prisma.store.findMany({
       where,
       include: storeSearchInclude,
-      orderBy: [{ name: 'asc' }],
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
       skip: (page - 1) * limit,
       take: limit,
     });

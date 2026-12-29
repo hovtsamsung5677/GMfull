@@ -31,7 +31,7 @@ export class AnalyticsService {
 
     await this.prisma.analyticsEvent.create({
       data: {
-        type: AnalyticsEventType.ROUTE_BUILT,
+        type: AnalyticsEventType.ROUTE_CALCULATED,
         source: rest.source ?? AnalyticsSource.MOBILE,
         sessionId: rest.sessionId,
         panelId: rest.panelId,
@@ -49,7 +49,7 @@ export class AnalyticsService {
     const now = new Date();
     const events = await this.prisma.analyticsEvent.findMany({
       where: {
-        type: AnalyticsEventType.ROUTE_BUILT,
+        type: AnalyticsEventType.ROUTE_CALCULATED,
         createdAt: { gt: new Date(now.getTime() - ROUTE_USAGE_WINDOW_MS), lte: now },
         clientEventId: null,
       },

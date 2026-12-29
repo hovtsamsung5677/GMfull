@@ -124,6 +124,31 @@ describe("Navigation analytics (e2e)", () => {
     });
   });
 
+  it("applies the same period and source throughout the funnel, including midnight and search limits", async () => {
+    const range = { from: "2045-01-05T20:30:00Z", to: "2045-01-05T21:30:00Z", panelId, source: "PANEL" };
+    const base = { panelId, source: "PANEL" as const, createdAt: new Date("2045-01-05T21:05:00Z") };
+    const sessionId = `boundary-${runId}`;
+    await ctx.prisma.analyticsEvent.createMany({ data: [
+      { ...base, type: "STORE_CARD_VIEWED", sessionId },
+      { ...base, type: "ROUTE_BUILT", sessionId, source: "MOBILE" },
+      { ...base, type: "ROUTE_BUILT", sessionId, createdAt: new Date("2046-01-01") },
+      { ...base, type: "SESSION_STARTED" },
+      ...[1, 2, 0].map(resultCount => ({ ...base, type: "SEARCH_QUERY" as const,
+        query: resultCount ? "popular" : "missing", payload: { resultCount } })),
+    ] });
+    const read = (path: string, extra = {}) => request(ctx.app.getHttpServer())
+      .get("/api/admin/analytics/navigation/" + path).query({ ...range, ...extra })
+      .set("Authorization", "Bearer " + ctx.session.accessToken).expect(200);
+    try {
+      expect((await read("conversion/card-to-route")).body).toMatchObject({ cardViews: 1, conversionRate: 0 });
+      expect((await read("daily")).body.items.map((row: { sessions: number }) => row.sessions)).toEqual([0, 1]);
+      expect((await read("search-queries", { noResults: true, limit: 1 })).body.items)
+        .toEqual([{ query: "missing", count: 1, noResults: true }]);
+    } finally {
+      await ctx.prisma.analyticsEvent.deleteMany({ where: { panelId, createdAt: { gte: new Date(range.from) } } });
+    }
+  });
+
   afterAll(async () => {
     try {
       if (ctx.prisma) {

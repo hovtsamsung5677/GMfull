@@ -28,12 +28,11 @@ export class LocalFileStorageProvider implements FileStorageProviderInstance {
     const extension = normalizeExtension(input.extension, input.originalName);
     const base = sanitizeFileNameBase(input.originalName);
     let filename = '';
-    let fullPath = '';
 
     for (let attempt = 0; attempt <= 1000; attempt += 1) {
       const token = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
       filename = composeUniqueFileName(base, extension, token);
-      fullPath = join(this.uploadsDir, filename);
+      const fullPath = join(this.uploadsDir, filename);
       try {
         writeFileSync(fullPath, input.buffer, { flag: 'wx' });
         break;

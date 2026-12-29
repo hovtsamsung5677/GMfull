@@ -147,7 +147,7 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getInfo(): Promise<BackupInfo> {
-    let pgDumpVersion: string | null = null;
+    let pgDumpVersion: string | null;
     try {
       const result = await this.runCommand(this.pgDumpPath, ['--version']);
       pgDumpVersion = result.stdout.trim() || 'pg_dump';

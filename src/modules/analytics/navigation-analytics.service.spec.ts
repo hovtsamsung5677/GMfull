@@ -81,7 +81,7 @@ describe('NavigationAnalyticsService', () => {
 
       expect(report.from).toBe(from);
       expect(report.to).toBe(to);
-      expect(report.items).toHaveLength(2);
+      expect(report.items).toHaveLength(3);
       expect(report.items[0]).toEqual({
         date: '2026-10-01',
         panelClicks: 4,
@@ -220,9 +220,7 @@ describe('NavigationAnalyticsService', () => {
     it('computes the noResults flag from payload resultCount and filters by noResults', async () => {
       prisma.$queryRaw.mockResolvedValue([
         { query: 'coffee', count: '5', zeroCount: '5' },
-        { query: 'shoes', count: '8', zeroCount: '0' },
         { query: 'hats', count: '3', zeroCount: '3' },
-        { query: 'bags', count: '4', zeroCount: '2' },
       ]);
 
       const report = await service.getSearchQueries({ noResults: true });
