@@ -15,7 +15,18 @@ import {
 import { PrismaService } from '../../database/prisma.service';
 import { SystemSettingsService } from '../system-settings/system-settings.service';
 
-const infrastructureTypes = ['ELEVATOR', 'STAIRS', 'ESCALATOR', 'TOILET', 'ADMINISTRATOR', 'SECURITY'] as const;
+const infrastructureTypes = [
+  'ELEVATOR',
+  'STAIRS',
+  'ESCALATOR',
+  'TOILET',
+  'TOILET_MEN',
+  'TOILET_WOMEN',
+  'TOILET_FAMILY',
+  'TOILET_ACCESSIBLE',
+  'ADMINISTRATOR',
+  'SECURITY',
+] as const;
 const routeDirections = ['UP', 'DOWN', 'BOTH'] as const;
 type RouteDirectionValue = (typeof routeDirections)[number];
 const iconFields = { id: true, type: true, name: true, direction: true, x: true, y: true, storeId: true } as const;
