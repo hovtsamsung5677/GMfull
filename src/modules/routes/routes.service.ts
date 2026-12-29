@@ -127,6 +127,13 @@ const routeRenderingMeta = {
   usesXYZ: true,
 };
 
+/** Приоритет вертикального транспорта: эскалатор → лифт → лестница. */
+const VERTICAL_BASE_COST_BY_TYPE: Record<'ESCALATOR' | 'ELEVATOR' | 'STAIRS', number> = {
+  ESCALATOR: 500,
+  ELEVATOR: 1500,
+  STAIRS: 3000,
+};
+
 @Injectable()
 export class RoutesService {
   constructor(
@@ -674,7 +681,6 @@ export class RoutesService {
     escalatorSchedule: EscalatorSchedule = { reverseDays: [] },
   ): RouteEdgeWithRelations[] {
     const NORMAL_VERTICAL_TYPES = new Set(['ELEVATOR', 'ESCALATOR', 'STAIRS']);
-    const VERTICAL_BASE_COST = 500;
     const vertical: RouteEdgeWithRelations[] = [];
     const seenPairs = new Set<string>();
     const escalatorsReversed = isEscalatorReversedOn(new Date(), escalatorSchedule);
@@ -692,16 +698,24 @@ export class RoutesService {
       return true;
     };
 
+    const baseCostFor = (node: RouteNodeWithFloor): number => {
+      if (node.type === 'ESCALATOR' || node.type === 'ELEVATOR' || node.type === 'STAIRS') {
+        return VERTICAL_BASE_COST_BY_TYPE[node.type];
+      }
+      return VERTICAL_BASE_COST_BY_TYPE.STAIRS;
+    };
+
     const addPair = (a: RouteNodeWithFloor, b: RouteNodeWithFloor) => {
       if (a.floorId === b.floorId) return;
       const key = [a.id, b.id].sort().join('|');
       if (seenPairs.has(key)) return;
       seenPairs.add(key);
+      const baseCost = baseCostFor(a);
       if (allowsDirection(a, b)) {
-        vertical.push(this.makeVerticalEdge(a, b, VERTICAL_BASE_COST, false));
+        vertical.push(this.makeVerticalEdge(a, b, baseCost, false));
       }
       if (allowsDirection(b, a)) {
-        vertical.push(this.makeVerticalEdge(b, a, VERTICAL_BASE_COST, false));
+        vertical.push(this.makeVerticalEdge(b, a, baseCost, false));
       }
     };
 

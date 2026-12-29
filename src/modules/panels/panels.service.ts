@@ -8,7 +8,7 @@ import { Panel, Prisma, RouteNodeType } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { runSerializableTransaction } from '../../database/serializable-transaction';
 import { PanelAdminListResponseDto, PanelAdminResponseDto } from './dto/panel-admin-response.dto';
-import { PanelPublicResponseDto } from './dto/panel-public-response.dto';
+import { PanelPublicResponseDto, type PanelResolutionSource } from './dto/panel-public-response.dto';
 import { PanelQueryDto } from './dto/panel-query.dto';
 import { CreatePanelDto } from './dto/create-panel.dto';
 import { UpdatePanelDto } from './dto/update-panel.dto';
@@ -75,6 +75,7 @@ export class PanelsService {
   }
 
   async findPublicByRouteNodeId(routeNodeId: string): Promise<PanelPublicResponseDto> {
+    // 1. Зарегистрированная панель (Panel), привязанная к переданному узлу.
     const panel = await this.prisma.panel.findUnique({
       where: { routeNodeId },
       select: {
@@ -85,11 +86,130 @@ export class PanelsService {
       },
     });
 
-    if (!panel) {
-      throw new NotFoundException('Panel not found for route node');
+    if (panel) {
+      return { ...panel, source: 'PANEL' };
     }
 
-    return panel;
+    // Если передан id объекта карты, ищем Panel через связанный RouteNode.
+    const panelByMapObject = await this.prisma.panel.findFirst({
+      where: { routeNode: { mapObjectId: routeNodeId } },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        floorId: true,
+      },
+      orderBy: { id: 'asc' },
+    });
+
+    if (panelByMapObject) {
+      return { ...panelByMapObject, source: 'PANEL' };
+    }
+
+    // 2. Стойка — узел маршрута типа PANEL.
+    const routeNode = await this.prisma.routeNode.findUnique({
+      where: { id: routeNodeId },
+      select: {
+        id: true,
+        type: true,
+        name: true,
+        code: true,
+        floorId: true,
+        mapObjectId: true,
+        mapObject: {
+          select: {
+            id: true,
+            name: true,
+            floorId: true,
+            externalObjectId: true,
+            metadata: true,
+          },
+        },
+      },
+    });
+
+    if (routeNode) {
+      if (routeNode.type === RouteNodeType.PANEL) {
+        return {
+          id: null,
+          code: routeNode.code?.trim() || `route-node-${routeNode.id}`,
+          name:
+            routeNode.name?.trim() ||
+            routeNode.mapObject?.name?.trim() ||
+            'Панель навигации',
+          floorId: routeNode.floorId,
+          source: 'ROUTE_NODE',
+        };
+      }
+
+      // 3. Панель навигации — MapObject с ролью navigation-panel на этом этаже.
+      const navigationPanel = this.isNavigationPanel(routeNode.mapObject?.metadata)
+        ? routeNode.mapObject
+        : await this.findNavigationPanelByFloor(routeNode.floorId);
+
+      if (navigationPanel) {
+        return this.toNavigationPanelFallback(navigationPanel);
+      }
+    }
+
+    // 3b. Передан id самой панели навигации (MapObject).
+    const mapObject = await this.prisma.mapObject.findUnique({
+      where: { id: routeNodeId },
+      select: {
+        id: true,
+        name: true,
+        floorId: true,
+        externalObjectId: true,
+        metadata: true,
+      },
+    });
+
+    if (mapObject && this.isNavigationPanel(mapObject.metadata)) {
+      return this.toNavigationPanelFallback(mapObject);
+    }
+
+    throw new NotFoundException('Panel not found for route node');
+  }
+
+  private isNavigationPanel(metadata: unknown): boolean {
+    if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+      return false;
+    }
+    return (metadata as Record<string, unknown>).sceneRole === 'navigation-panel';
+  }
+
+  private findNavigationPanelByFloor(floorId: string) {
+    return this.prisma.mapObject.findFirst({
+      where: {
+        floorId,
+        isActive: true,
+        metadata: { path: ['sceneRole'], equals: 'navigation-panel' },
+      },
+      select: {
+        id: true,
+        name: true,
+        floorId: true,
+        externalObjectId: true,
+        metadata: true,
+      },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  private toNavigationPanelFallback(object: {
+    id: string;
+    name: string;
+    floorId: string;
+    externalObjectId: string | null;
+  }): PanelPublicResponseDto {
+    const source: PanelResolutionSource = 'NAVIGATION_PANEL';
+    return {
+      id: null,
+      code: object.externalObjectId?.trim() || `navigation-panel-${object.id}`,
+      name: object.name.trim() || 'Панель навигации',
+      floorId: object.floorId,
+      source,
+    };
   }
 
   async create(dto: CreatePanelDto): Promise<PanelAdminResponseDto> {

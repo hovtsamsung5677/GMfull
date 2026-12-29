@@ -121,3 +121,132 @@ describe('PanelsService.heartbeat', () => {
     expect(data.lastSeenAt).toBeInstanceOf(Date);
   });
 });
+
+
+describe('PanelsService.findPublicByRouteNodeId', () => {
+  const prisma = {
+    panel: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+    },
+    routeNode: { findUnique: jest.fn() },
+    mapObject: { findFirst: jest.fn(), findUnique: jest.fn() },
+  };
+  const broadcaster = {
+    publishPanelStatus: jest.fn(),
+  } as unknown as PanelStatusBroadcasterService;
+  const service = new PanelsService(prisma as unknown as PrismaService, broadcaster);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma.panel.findUnique.mockResolvedValue(null);
+    prisma.panel.findFirst.mockResolvedValue(null);
+    prisma.routeNode.findUnique.mockResolvedValue(null);
+    prisma.mapObject.findFirst.mockResolvedValue(null);
+    prisma.mapObject.findUnique.mockResolvedValue(null);
+  });
+
+  it('returns a registered Panel first', async () => {
+    prisma.panel.findUnique.mockResolvedValue({
+      id: 'panel-1',
+      code: 'p1',
+      name: 'Панель',
+      floorId: 'f1',
+    });
+
+    await expect(service.findPublicByRouteNodeId('node-1')).resolves.toEqual({
+      id: 'panel-1',
+      code: 'p1',
+      name: 'Панель',
+      floorId: 'f1',
+      source: 'PANEL',
+    });
+    expect(prisma.routeNode.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('resolves a Panel through a map object id', async () => {
+    prisma.panel.findFirst.mockResolvedValue({
+      id: 'panel-2',
+      code: 'p2',
+      name: 'Панель 2',
+      floorId: 'f1',
+    });
+
+    await expect(service.findPublicByRouteNodeId('map-object-1')).resolves.toEqual({
+      id: 'panel-2',
+      code: 'p2',
+      name: 'Панель 2',
+      floorId: 'f1',
+      source: 'PANEL',
+    });
+  });
+
+  it('falls back to a PANEL route node (стойка) when no Panel exists', async () => {
+    prisma.routeNode.findUnique.mockResolvedValue({
+      id: 'node-1',
+      type: 'PANEL',
+      name: 'Стойка',
+      code: 'PANEL_1',
+      floorId: 'f1',
+      mapObjectId: 'map-1',
+      mapObject: { id: 'map-1', name: 'Панель навигации 1', floorId: 'f1', externalObjectId: 'floor-1-panel-1', metadata: { sceneRole: 'navigation-panel' } },
+    });
+
+    await expect(service.findPublicByRouteNodeId('node-1')).resolves.toEqual({
+      id: null,
+      code: 'PANEL_1',
+      name: 'Стойка',
+      floorId: 'f1',
+      source: 'ROUTE_NODE',
+    });
+  });
+
+  it('falls back to a navigation-panel map object on the node floor', async () => {
+    prisma.routeNode.findUnique.mockResolvedValue({
+      id: 'route-1',
+      type: 'ROUTE_POINT',
+      name: 'Точка',
+      code: null,
+      floorId: 'f1',
+      mapObjectId: null,
+      mapObject: null,
+    });
+    prisma.mapObject.findFirst.mockResolvedValue({
+      id: 'map-nav',
+      name: 'Панель навигации 1',
+      floorId: 'f1',
+      externalObjectId: 'floor-1-panel-1',
+      metadata: { sceneRole: 'navigation-panel' },
+    });
+
+    await expect(service.findPublicByRouteNodeId('route-1')).resolves.toEqual({
+      id: null,
+      code: 'floor-1-panel-1',
+      name: 'Панель навигации 1',
+      floorId: 'f1',
+      source: 'NAVIGATION_PANEL',
+    });
+  });
+
+  it('falls back when the supplied id is a navigation-panel map object', async () => {
+    prisma.mapObject.findUnique.mockResolvedValue({
+      id: 'map-nav',
+      name: 'Панель навигации 1',
+      floorId: 'f1',
+      externalObjectId: null,
+      metadata: { sceneRole: 'navigation-panel' },
+    });
+
+    await expect(service.findPublicByRouteNodeId('map-nav')).resolves.toEqual({
+      id: null,
+      code: 'navigation-panel-map-nav',
+      name: 'Панель навигации 1',
+      floorId: 'f1',
+      source: 'NAVIGATION_PANEL',
+    });
+  });
+
+  it('still throws when neither Panel, route node nor navigation panel exists', async () => {
+    await expect(service.findPublicByRouteNodeId('missing')).rejects.toThrow(NotFoundException);
+  });
+});
