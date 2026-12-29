@@ -6,6 +6,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
   ValidateIf,
@@ -33,6 +34,14 @@ export class CreatePublicAdEventDto {
   @MinLength(1)
   @MaxLength(128)
   clientEventId!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Reservation returned by delivery. Required to confirm impressions for limited campaigns.',
+  })
+  @IsOptional()
+  @IsUUID()
+  impressionReservationId?: string;
 
   @ApiProperty({
     enum: PUBLIC_AD_EVENT_TYPES,

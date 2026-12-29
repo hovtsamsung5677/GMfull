@@ -1,16 +1,22 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { AdTargetType, AnalyticsEventType } from '../../generated/prisma/client';
+import { AdTargetType, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { normalizeAdSlotCode } from '../ad-slots/ad-slot-code';
 import { buildPublicPromotionWhere } from '../promotions/promotion-public.eligibility';
+import {
+  countConfirmedImpressions,
+  impressionClock,
+  lockCampaignForImpression,
+} from './impression-limit';
 import { PublicAdDeliveryResponseDto } from './dto/public-ad-response.dto';
 import {
   hasAvailablePublicAdTarget,
   publicAdCandidateSelect,
-  PublicAdCandidate,
   publicAdCreativeWhere,
   toPublicAdDeliveryResponse,
 } from './public-ad.projection';
+
+const RESERVATION_TTL_MS = 60_000;
 
 @Injectable()
 export class PublicAdsService {
@@ -93,50 +99,45 @@ export class PublicAdsService {
       select: publicAdCandidateSelect,
     });
 
-    const targetEligibleCandidates = candidates.filter(hasAvailablePublicAdTarget);
-    const candidate = await this.findWithinImpressionLimit(targetEligibleCandidates);
+    const publicSlot = { code: slot.code, placement: slot.placement };
+    for (const candidate of candidates) {
+      if (!hasAvailablePublicAdTarget(candidate)) continue;
+      const response = toPublicAdDeliveryResponse(publicSlot, candidate);
+      if (!response.ad) continue;
 
-    return toPublicAdDeliveryResponse({ code: slot.code, placement: slot.placement }, candidate);
-  }
+      const ad = response.ad;
+      const reservedAd = await this.prisma.$transaction(
+        async tx => {
+          const campaign = await lockCampaignForImpression(tx, ad.campaignId);
+          if (!campaign?.isActive || campaign.deletedAt) return null;
+          if (campaign.impressionLimit === null) return ad;
 
-  private async findWithinImpressionLimit(
-    candidates: PublicAdCandidate[],
-  ): Promise<PublicAdCandidate | null> {
-    const limitedCampaignIds = [
-      ...new Set(
-        candidates
-          .filter(candidate => candidate.campaign.impressionLimit !== null)
-          .map(candidate => candidate.campaign.id),
-      ),
-    ];
+          const now = await impressionClock(tx);
+          const campaignId = ad.campaignId;
+          await tx.adImpressionReservation.deleteMany({
+            where: { campaignId, expiresAt: { lte: now } },
+          });
+          const confirmed = await countConfirmedImpressions(tx, campaignId);
+          const reserved = await tx.adImpressionReservation.count({ where: { campaignId } });
+          if (confirmed + reserved >= campaign.impressionLimit) return null;
 
-    if (limitedCampaignIds.length === 0) {
-      return candidates[0] ?? null;
+          const reservation = await tx.adImpressionReservation.create({
+            data: {
+              campaignId,
+              slotId: slot.id,
+              creativeId: ad.creative.id,
+              expiresAt: new Date(now.getTime() + RESERVATION_TTL_MS),
+            },
+            select: { id: true, expiresAt: true },
+          });
+          return { ...ad, impressionReservation: reservation };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      );
+
+      if (reservedAd) return { slot: publicSlot, ad: reservedAd };
     }
 
-    const impressionCounts = await this.prisma.analyticsEvent.groupBy({
-      by: ['campaignId'],
-      where: {
-        type: AnalyticsEventType.AD_IMPRESSION,
-        campaignId: { in: limitedCampaignIds },
-      },
-      _count: { _all: true },
-    });
-    const impressionCountByCampaignId = new Map<string, number>();
-
-    for (const row of impressionCounts) {
-      if (row.campaignId !== null) {
-        impressionCountByCampaignId.set(row.campaignId, row._count._all);
-      }
-    }
-
-    return (
-      candidates.find(candidate => {
-        const limit = candidate.campaign.impressionLimit;
-        return (
-          limit === null || (impressionCountByCampaignId.get(candidate.campaign.id) ?? 0) < limit
-        );
-      }) ?? null
-    );
+    return { slot: publicSlot, ad: null };
   }
 }

@@ -4,9 +4,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AnalyticsSource, Prisma } from '../../generated/prisma/client';
+import { AnalyticsEventType, AnalyticsSource, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { normalizeAdSlotCode } from '../ad-slots/ad-slot-code';
+import {
+  countConfirmedImpressions,
+  impressionClock,
+  lockCampaignForImpression,
+} from './impression-limit';
 import { CreatePublicAdEventDto } from './dto/create-public-ad-event.dto';
 import { PublicAdEventResponseDto } from './dto/public-ad-event-response.dto';
 import {
@@ -90,25 +95,27 @@ export class PublicAdEventsService {
     this.validatePanel(dto.source, panelId, slot.panelId, panel);
 
     try {
+      const data = {
+        clientEventId: dto.clientEventId,
+        type: dto.type,
+        source: dto.source,
+        sessionId: dto.sessionId ?? null,
+        panelId,
+        adSlotId: slot.id,
+        campaignId: campaign.id,
+        creativeId: creative.id,
+        deviceData: this.toJsonInput(dto.deviceData),
+      };
+
+      if (dto.type === AnalyticsEventType.AD_IMPRESSION) {
+        return await this.confirmImpression(dto, slotCode, data);
+      }
+
       const event = await this.prisma.analyticsEvent.create({
-        data: {
-          clientEventId: dto.clientEventId,
-          type: dto.type,
-          source: dto.source,
-          sessionId: dto.sessionId ?? null,
-          panelId,
-          adSlotId: slot.id,
-          campaignId: campaign.id,
-          creativeId: creative.id,
-          deviceData: this.toJsonInput(dto.deviceData),
-        },
+        data,
         select: publicAdEventIdentitySelect,
       });
-
-      return {
-        event: toPublicAdEventResponse(event),
-        created: true,
-      };
+      return { event: toPublicAdEventResponse(event), created: true };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         const concurrent = await this.findByClientEventId(dto.clientEventId);
@@ -124,6 +131,57 @@ export class PublicAdEventsService {
 
       throw error;
     }
+  }
+
+  private async confirmImpression(
+    dto: CreatePublicAdEventDto,
+    slotCode: string,
+    data: Prisma.AnalyticsEventUncheckedCreateInput & { adSlotId: string },
+  ): Promise<PublicAdEventTrackingResult> {
+    return this.prisma.$transaction(
+      async tx => {
+        const campaign = await lockCampaignForImpression(tx, dto.campaignId);
+        if (!campaign) throw new NotFoundException('Ad campaign not found');
+
+        const existing = await tx.analyticsEvent.findUnique({
+          where: { clientEventId: dto.clientEventId },
+          select: publicAdEventIdentitySelect,
+        });
+        if (existing) return this.resolveReplay(existing, dto, slotCode);
+
+        const reservationId = dto.impressionReservationId;
+        if (campaign.impressionLimit !== null && !reservationId) {
+          throw new ConflictException('An impression reservation is required for this campaign');
+        }
+        if (
+          campaign.impressionLimit !== null &&
+          (await countConfirmedImpressions(tx, dto.campaignId)) >= campaign.impressionLimit
+        ) {
+          throw new ConflictException('Ad campaign impression limit reached');
+        }
+        if (reservationId) {
+          const now = await impressionClock(tx);
+          const consumed = await tx.adImpressionReservation.deleteMany({
+            where: {
+              id: reservationId,
+              campaignId: dto.campaignId,
+              creativeId: dto.creativeId,
+              slotId: data.adSlotId,
+              expiresAt: { gt: now },
+            },
+          });
+          if (consumed.count === 0) {
+            throw new ConflictException(
+              'Impression reservation is expired, used or does not match',
+            );
+          }
+        }
+
+        const event = await tx.analyticsEvent.create({ data, select: publicAdEventIdentitySelect });
+        return { event: toPublicAdEventResponse(event), created: true };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
   }
 
   private async findByClientEventId(

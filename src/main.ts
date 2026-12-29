@@ -40,9 +40,8 @@ async function bootstrap() {
   app.useWebSocketAdapter(new ConfiguredSocketIoAdapter(app, corsOrigins));
 
   // Публичные JSON-ответы отдаём только после ревалидации по ETag.
-  // Express уже добавляет слабый ETag, поэтому неизменённые данные возвращаются
-  // как 304 без тела, а любые правки из админки приходят со следующим опросом
-  // (раз в 5 секунд), без риска застрять в эвристическом кеше браузера.
+  // Express возвращает 304 без тела для совпадающего ETag. Контроллеры могут
+  // задать свой ETag, например для сцены с диагностической меткой времени.
   app.use('/api/public', (req: Request, res: Response, next: NextFunction) => {
     if (req.method === 'GET' || req.method === 'HEAD') {
       res.setHeader('Cache-Control', 'no-cache');

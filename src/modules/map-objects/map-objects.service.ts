@@ -175,14 +175,14 @@ export class MapObjectsService {
           floorId: floor.id,
           isActive: true,
         },
-        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }],
       }),
       this.prisma.routeNode.findMany({
         where: {
           floorId: floor.id,
           isActive: true,
         },
-        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       }),
       this.prisma.routeEdge.findMany({
         where: {
@@ -191,7 +191,7 @@ export class MapObjectsService {
           fromNode: { isActive: true },
           toNode: { isActive: true },
         },
-        orderBy: [{ createdAt: 'asc' }],
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       }),
       this.prisma.category.findMany({
         where: {
@@ -231,7 +231,7 @@ export class MapObjectsService {
             },
           ],
         },
-        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }],
       }),
       this.prisma.store.findMany({
         where: {
@@ -255,7 +255,7 @@ export class MapObjectsService {
           ],
         },
         select: sceneStoreSelect,
-        orderBy: [{ name: 'asc' }],
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
       }),
     ]);
 

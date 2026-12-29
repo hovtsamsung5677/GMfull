@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AdPlacement, AdTargetType } from '../../../generated/prisma/client';
 import { PublicFileAssetResponseDto } from '../../file-assets/dto/public-file-asset-response.dto';
 
@@ -72,7 +72,18 @@ export class PublicAdCreativeResponseDto {
   asset!: PublicFileAssetResponseDto;
 }
 
+export class AdImpressionReservationResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  expiresAt!: Date;
+}
+
 export class PublicSelectedAdResponseDto {
+  @ApiPropertyOptional({ type: () => AdImpressionReservationResponseDto })
+  impressionReservation?: AdImpressionReservationResponseDto;
+
   @ApiProperty()
   campaignId!: string;
 

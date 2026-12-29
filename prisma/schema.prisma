@@ -373,6 +373,7 @@ model AdCampaign {
   assignments       AdCampaignAssignment[]
   creatives         AdCreative[]
   analyticsEvents   AnalyticsEvent[]
+  impressionReservations AdImpressionReservation[]
 
   @@index([tenantId])
   @@index([placement])
@@ -407,6 +408,7 @@ model AdCreative {
   createdBy       User?            @relation("AdCreativeCreatedBy", fields: [createdById], references: [id])
   updatedBy       User?            @relation("AdCreativeUpdatedBy", fields: [updatedById], references: [id])
   analyticsEvents AnalyticsEvent[]
+  impressionReservations AdImpressionReservation[]
 
   @@index([campaignId])
   @@index([assetId])
@@ -629,6 +631,7 @@ model AdSlot {
   panel           Panel?                 @relation(fields: [panelId], references: [id])
   updatedBy       User?                  @relation("AdSlotUpdatedBy", fields: [updatedById], references: [id])
   analyticsEvents AnalyticsEvent[]
+  impressionReservations AdImpressionReservation[]
 
   @@index([placement, isActive, sortOrder])
   @@index([panelId, isActive])
@@ -658,6 +661,21 @@ model AdCampaignAssignment {
   @@index([deletedAt])
   @@index([createdById])
   @@index([updatedById])
+}
+
+model AdImpressionReservation {
+  id         String     @id @default(uuid())
+  campaignId String
+  slotId     String
+  creativeId String
+  expiresAt  DateTime
+  campaign   AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  slot       AdSlot     @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  creative   AdCreative @relation(fields: [creativeId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, expiresAt])
+  @@index([slotId])
+  @@index([creativeId])
 }
 
 model HeaderBanner {

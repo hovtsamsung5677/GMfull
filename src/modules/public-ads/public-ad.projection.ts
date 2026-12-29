@@ -22,7 +22,6 @@ export const publicAdCandidateSelect = {
   campaign: {
     select: {
       id: true,
-      impressionLimit: true,
       tenantId: true,
       targetType: true,
       targetUrl: true,

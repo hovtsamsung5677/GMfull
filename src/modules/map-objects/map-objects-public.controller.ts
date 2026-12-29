@@ -1,4 +1,6 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import type { Response } from 'express';
+import { Controller, Get, Param, Query, Res } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { MapObjectQueryDto } from './dto/map-object-query.dto';
 import { MapObjectResponseDto } from './dto/map-object-response.dto';
@@ -35,19 +37,39 @@ export class MapObjectsPublicController {
 
   @Get('public/floors/:floorId/scene')
   @ApiOkResponse({ type: PublicMapSceneResponseDto })
-  findSceneByFloor(@Param('floorId') floorId: string): Promise<PublicMapSceneResponseDto> {
-    return this.mapObjectsService.findPublicSceneByFloor(floorId);
+  async findSceneByFloor(
+    @Param('floorId') floorId: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<PublicMapSceneResponseDto> {
+    const scene = await this.mapObjectsService.findPublicSceneByFloor(floorId);
+    this.setSceneEtag(scene, response);
+    return scene;
   }
 
   @Get('public/map/scene')
   @ApiOkResponse({ type: PublicMapSceneResponseDto })
-  findScene(@Query() query: PublicMapSceneQueryDto): Promise<PublicMapSceneResponseDto> {
-    return this.mapObjectsService.findPublicScene(query.floorId);
+  async findScene(
+    @Query() query: PublicMapSceneQueryDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<PublicMapSceneResponseDto> {
+    const scene = await this.mapObjectsService.findPublicScene(query.floorId);
+    this.setSceneEtag(scene, response);
+    return scene;
   }
 
   @Get('public/map')
   @ApiOkResponse({ type: PublicMapResponseDto })
   findMap(): Promise<PublicMapResponseDto> {
     return this.mapObjectsService.findPublicMap();
+  }
+
+  private setSceneEtag(scene: PublicMapSceneResponseDto, response: Response): void {
+    // The generation timestamp is diagnostic metadata and changes on every request.
+    const { generatedAt: _generatedAt, ...meta } = scene.meta;
+    const digest = createHash('sha256')
+      .update(JSON.stringify({ ...scene, meta }))
+      .digest('base64url');
+
+    response.setHeader('ETag', `W/"${digest}"`);
   }
 }

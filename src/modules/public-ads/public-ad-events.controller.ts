@@ -25,7 +25,7 @@ export class PublicAdEventsController {
   @ApiOperation({
     summary: 'Track a public advertising impression or click',
     description:
-      'Public ingestion endpoint; JWT is not required. Accepts only AD_IMPRESSION or AD_CLICK from PANEL or MOBILE. PANEL requires panelId, and a panel-bound Slot requires the matching Panel. clientEventId makes identical retries idempotent: a new event returns 201, while an identical replay returns 200 with the original acknowledgement. Reusing the key for a different event identity returns 409. Tracking validates structural Campaign/Creative/Slot/Assignment relationships but intentionally does not re-run current delivery lifecycle eligibility.',
+      'Public ingestion endpoint; JWT is not required. Accepts only AD_IMPRESSION or AD_CLICK from PANEL or MOBILE. PANEL requires panelId, and a panel-bound Slot requires the matching Panel. clientEventId makes identical retries idempotent: a new event returns 201, while an identical replay returns 200 with the original acknowledgement. Reusing the key for a different event identity returns 409. Impressions for limited campaigns require a matching unexpired, unused reservation. Tracking validates structural Campaign/Creative/Slot/Assignment relationships but intentionally does not re-run current delivery lifecycle eligibility.',
   })
   @ApiBody({ type: CreatePublicAdEventDto })
   @ApiCreatedResponse({
@@ -44,7 +44,7 @@ export class PublicAdEventsController {
     description: 'AdSlot, AdCampaign, AdCreative, AdCampaignAssignment or Panel was not found.',
   })
   @ApiConflictResponse({
-    description: 'clientEventId is already associated with a different advertising event identity.',
+    description: 'Event identity conflicts, impression limit reached, or a required reservation is missing, invalid, expired or used.',
   })
   async track(
     @Body() dto: CreatePublicAdEventDto,

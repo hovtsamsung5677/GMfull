@@ -29,7 +29,7 @@ export class FloorTexturesService {
           },
         },
       },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     });
 
     return textures.filter(t => t.asset.isActive).map(t => this.toPublicDto(t));

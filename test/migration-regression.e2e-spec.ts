@@ -336,6 +336,41 @@ describe('Prisma 7 migration regression (e2e)', () => {
     }
   });
 
+  it('revalidates both public scene URLs and changes their ETags after an admin edit', async () => {
+    const paths = [
+      `/api/public/floors/${floorId}/scene`,
+      `/api/public/map/scene?floorId=${floorId}`,
+    ];
+    const server = app.getHttpServer();
+    const before = await Promise.all(paths.map(path => request(server).get(path).expect(200)));
+    for (const [index, path] of paths.entries()) {
+      const etag: string = before[index].headers.etag;
+      expect(etag).toMatch(/^W\//);
+      await request(server).get(path).set('If-None-Match', etag).expect(304).expect('');
+    }
+
+    const objectId = mapObjectIds[0];
+    const name = `Updated scene object ${runId}`;
+    await request(server)
+      .patch(`/api/admin/map-objects/${objectId}`)
+      .set('Authorization', `Bearer ${session.accessToken}`)
+      .send({ name })
+      .expect(200);
+
+    for (const [index, path] of paths.entries()) {
+      const changed = await request(server)
+        .get(path)
+        .set('If-None-Match', before[index].headers.etag)
+        .expect(200);
+      expect(changed.headers.etag).not.toBe(before[index].headers.etag);
+      expect(changed.body.objects).toEqual(
+        expect.arrayContaining([expect.objectContaining({ id: objectId, name })]),
+      );
+      expect(changed.body.meta.generatedAt).toEqual(expect.any(String));
+      await request(server).get(path).set('If-None-Match', changed.headers.etag).expect(304);
+    }
+  });
+
   describe('Prisma client paths', () => {
     it('connects through the driver adapter and executes raw SQL', async () => {
       const rows = await prisma.$queryRaw<Array<{ value: number }>>`SELECT 1 AS value`;
